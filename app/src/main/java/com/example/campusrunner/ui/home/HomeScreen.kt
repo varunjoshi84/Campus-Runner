@@ -330,7 +330,7 @@ fun HomeScreen(
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
-                                        Text(text = run.runnerName ?: "Kamal S.", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text(text = run.runnerName ?: "Runner", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(text = "At: ${run.storeName}", fontSize = 13.sp, color = Color.DarkGray)
                                         Spacer(modifier = Modifier.height(2.dp))

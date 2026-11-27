@@ -58,7 +58,21 @@ fun OnboardingScreen(
     var currentPage by remember { mutableIntStateOf(0) }
     val isLastPage = currentPage == pages.size - 1
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                indication = null,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            ) {
+                if (isLastPage) {
+                    onNext()
+                } else {
+                    currentPage++
+                }
+            },
+        color = MaterialTheme.colorScheme.background
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

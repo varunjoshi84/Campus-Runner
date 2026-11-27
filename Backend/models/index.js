@@ -152,6 +152,31 @@ const Request = sequelize.define('requests', {
   },
 });
 
+// Store Model
+const Store = sequelize.define('stores', {
+  id: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    primaryKey: true,
+  },
+  name: {
+    type: DataTypes.STRING(255),
+    allowNull: false,
+  },
+  category: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  lat: {
+    type: DataTypes.DOUBLE,
+    allowNull: true,
+  },
+  lng: {
+    type: DataTypes.DOUBLE,
+    allowNull: true,
+  },
+});
+
 // Associations
 User.hasMany(Run, { foreignKey: 'runnerId', as: 'runs' });
 Run.belongsTo(User, { foreignKey: 'runnerId', as: 'runner' });
@@ -169,5 +194,6 @@ module.exports = {
   User,
   Run,
   Request,
+  Store,
 };
 

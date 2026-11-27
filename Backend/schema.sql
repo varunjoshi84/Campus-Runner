@@ -38,3 +38,12 @@ CREATE TABLE IF NOT EXISTS requests (
 CREATE INDEX IF NOT EXISTS idx_runs_active ON runs (active, expires_at);
 CREATE INDEX IF NOT EXISTS idx_requests_run ON requests (run_id);
 CREATE INDEX IF NOT EXISTS idx_requests_requester ON requests (requester_id);
+
+-- Campus stores for discovery
+CREATE TABLE IF NOT EXISTS stores (
+  id       SERIAL PRIMARY KEY,
+  name     VARCHAR(255) NOT NULL,
+  category VARCHAR(100),
+  lat      DOUBLE PRECISION,
+  lng      DOUBLE PRECISION
+);

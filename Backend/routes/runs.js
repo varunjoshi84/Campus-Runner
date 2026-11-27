@@ -2,21 +2,29 @@ const router = require('express').Router();
 const auth = require('../middleware/auth');
 const { Run, User, Op } = require('../models');
 
-// GET /runs?lat=..&lng=..  -> nearby active runs (0.01 degree ~ 1 km box)
+// GET /runs?lat=..&lng=..&search=..  -> nearby active runs filtered by store name (0.01 degree ~ 1 km box)
 router.get('/', auth, async (req, res) => {
   const lat = parseFloat(req.query.lat);
   const lng = parseFloat(req.query.lng);
+  const search = req.query.search || '';
+
   if (isNaN(lat) || isNaN(lng)) {
     return res.status(400).json({ error: 'lat/lng required' });
   }
 
+  const whereClause = {
+    active: true,
+    expiresAt: { [Op.gt]: new Date() },
+    lat: { [Op.between]: [lat - 0.01, lat + 0.01] },
+    lng: { [Op.between]: [lng - 0.01, lng + 0.01] },
+  };
+
+  if (search.trim()) {
+    whereClause.storeName = { [Op.iLike]: `%${search.trim()}%` };
+  }
+
   const runs = await Run.findAll({
-    where: {
-      active: true,
-      expiresAt: { [Op.gt]: new Date() },
-      lat: { [Op.between]: [lat - 0.01, lat + 0.01] },
-      lng: { [Op.between]: [lng - 0.01, lng + 0.01] },
-    },
+    where: whereClause,
     include: [
       {
         model: User,
