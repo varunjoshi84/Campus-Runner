@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -24,11 +26,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.campusrunner.data.CampusShops
 import com.example.campusrunner.data.remote.RunDto
 import com.example.campusrunner.data.repository.RequestRepository
 import com.example.campusrunner.data.repository.RunRepository
 import com.example.campusrunner.location.LocationClient
 import com.example.campusrunner.location.LocationResult
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +57,9 @@ class HomeViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    var currentLat by mutableStateOf(37.421999)
+    var currentLng by mutableStateOf(-122.084000)
+
     init {
         refreshData()
     }
@@ -57,6 +69,8 @@ class HomeViewModel(
             _isLoading.value = true
             when (val loc = locationClient.getCurrentLocation()) {
                 is LocationResult.Success -> {
+                    currentLat = loc.lat
+                    currentLng = loc.lng
                     _runs.value = runRepository.getNearbyRuns(loc.lat, loc.lng)
                 }
                 is LocationResult.Error -> {
@@ -68,18 +82,13 @@ class HomeViewModel(
         }
     }
 
-    fun startRun(storeName: String, onSuccess: () -> Unit) {
+    fun startRun(storeName: String, lat: Double, lng: Double, onSuccess: () -> Unit) {
         viewModelScope.launch {
-            when (val loc = locationClient.getCurrentLocation()) {
-                is LocationResult.Success -> {
-                    val res = runRepository.createRun(storeName, loc.lat, loc.lng)
-                    if (res.isSuccess) {
-                        _myRun.value = res.getOrNull()
-                        refreshData()
-                        onSuccess()
-                    }
-                }
-                else -> {}
+            val res = runRepository.createRun(storeName, lat, lng)
+            if (res.isSuccess) {
+                _myRun.value = res.getOrNull()
+                refreshData()
+                onSuccess()
             }
         }
     }
@@ -117,6 +126,73 @@ class HomeViewModel(
 }
 
 @Composable
+fun StartRunSheet(
+    onDismiss: () -> Unit,
+    onStart: (String, Double, Double) -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredStores = CampusShops.list.filter {
+        it.name.contains(searchQuery, ignoreCase = true) || it.category.contains(searchQuery, ignoreCase = true)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Select Campus Store") },
+        text = {
+            Column {
+                Text("Choose from predefined campus shops:", fontSize = 13.sp, color = Color.Gray)
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search shop or block...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(filteredStores) { shop ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF3F4F6),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onStart(shop.name, shop.lat, shop.lng) }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(text = "📍", fontSize = 16.sp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(text = shop.name, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                    Text(text = shop.category, fontSize = 11.sp, color = Color.Gray)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color.Gray)
+            }
+        }
+    )
+}
+
+@Composable
 fun HomeScreen(
     runRepository: RunRepository,
     requestRepository: RequestRepository,
@@ -134,8 +210,15 @@ fun HomeScreen(
     var selectedRunForRequest by remember { mutableStateOf<RunDto?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
+    var showMapView by remember { mutableStateOf(false) }
 
     val categories = listOf("All", "Canteen", "Stationery", "Pharmacy", "Market")
+
+    val filteredRuns = runs.filter { run ->
+        val matchesCategory = selectedCategory == "All" || run.storeName.contains(selectedCategory, ignoreCase = true)
+        val matchesSearch = searchQuery.isBlank() || run.storeName.contains(searchQuery, ignoreCase = true) || (run.runnerName?.contains(searchQuery, ignoreCase = true) == true)
+        matchesCategory && matchesSearch
+    }
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -145,7 +228,7 @@ fun HomeScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Top Greeting Header
+            // Top Greeting Header & Map/List Toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -170,8 +253,19 @@ fun HomeScreen(
                         Text(text = "LPU Campus", fontSize = 12.sp, color = Color.Gray)
                     }
                 }
-                IconButton(onClick = {}) {
-                    Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // List / Map Toggle Button
+                    IconButton(onClick = { showMapView = !showMapView }) {
+                        Icon(
+                            imageVector = if (showMapView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.Map,
+                            contentDescription = "Toggle Map View",
+                            tint = Color(0xFFEA580C)
+                        )
+                    }
+                    IconButton(onClick = { viewModel.refreshData() }) {
+                        Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                    }
                 }
             }
 
@@ -276,16 +370,16 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Active Runs Nearby (${runs.size})",
+                    text = if (showMapView) "Active Runs Map" else "Active Runs Nearby (${filteredRuns.size})",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
                 Text(
-                    text = "View All",
+                    text = if (showMapView) "Show List" else "Show Map",
                     color = Color(0xFFEA580C),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable { viewModel.refreshData() }
+                    modifier = Modifier.clickable { showMapView = !showMapView }
                 )
             }
 
@@ -295,19 +389,52 @@ fun HomeScreen(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Color(0xFFEA580C))
                 }
-            } else if (runs.isEmpty()) {
+            } else if (showMapView) {
+                // Google Maps View
+                val cameraPositionState = rememberCameraPositionState {
+                    position = CameraPosition.fromLatLngZoom(LatLng(viewModel.currentLat, viewModel.currentLng), 14f)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                ) {
+                    GoogleMap(
+                        modifier = Modifier.fillMaxSize(),
+                        cameraPositionState = cameraPositionState
+                    ) {
+                        filteredRuns.forEach { run ->
+                            val isMyRun = myRun != null && (myRun?.id == run.id || myRun?.runnerId == run.runnerId)
+                            Marker(
+                                state = MarkerState(position = LatLng(run.lat, run.lng)),
+                                title = run.storeName,
+                                snippet = if (isMyRun) "Your Active Run" else "Runner: ${run.runnerName ?: "Student"}",
+                                onClick = {
+                                    if (!isMyRun) {
+                                        selectedRunForRequest = run
+                                    }
+                                    true
+                                }
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            } else if (filteredRuns.isEmpty()) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("No active runs nearby. Start one or check back later!", color = Color.Gray, fontSize = 14.sp)
+                    Text("No active runs found. Start one or check back later!", color = Color.Gray, fontSize = 14.sp)
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(runs) { run ->
+                    items(filteredRuns) { run ->
+                        val isMyRun = myRun != null && (myRun?.id == run.id || myRun?.runnerId == run.runnerId)
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            colors = CardDefaults.cardColors(containerColor = if (isMyRun) Color(0xFFEFF6FF) else Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -334,17 +461,32 @@ fun HomeScreen(
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(text = "At: ${run.storeName}", fontSize = 13.sp, color = Color.DarkGray)
                                         Spacer(modifier = Modifier.height(2.dp))
-                                        Text(text = "🟢 150m away · 12 min left", fontSize = 11.sp, color = Color.Gray)
+                                        Text(text = if (isMyRun) "🔵 Your Active Run" else "🟢 Active Run · Tap to Request", fontSize = 11.sp, color = if (isMyRun) Color(0xFF1E40AF) else Color.Gray)
                                     }
                                 }
 
-                                Button(
-                                    onClick = { selectedRunForRequest = run },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFF7ED)),
-                                    shape = RoundedCornerShape(16.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                                ) {
-                                    Text(text = "Request", color = Color(0xFFEA580C), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                if (!isMyRun) {
+                                    Button(
+                                        onClick = { selectedRunForRequest = run },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFF7ED)),
+                                        shape = RoundedCornerShape(16.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(text = "Request", color = Color(0xFFEA580C), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                } else {
+                                    Surface(
+                                        color = Color(0xFFDBEAFE),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(
+                                            text = "Your Run",
+                                            color = Color(0xFF1E40AF),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -357,8 +499,8 @@ fun HomeScreen(
     if (showStartRunSheet) {
         StartRunSheet(
             onDismiss = { showStartRunSheet = false },
-            onStart = { storeName ->
-                viewModel.startRun(storeName) {
+            onStart = { storeName, lat, lng ->
+                viewModel.startRun(storeName, lat, lng) {
                     showStartRunSheet = false
                 }
             }
@@ -376,40 +518,4 @@ fun HomeScreen(
             }
         )
     }
-}
-
-@Composable
-fun StartRunSheet(
-    onDismiss: () -> Unit,
-    onStart: (String) -> Unit
-) {
-    var storeName by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Start a Run") },
-        text = {
-            OutlinedTextField(
-                value = storeName,
-                onValueChange = { storeName = it },
-                label = { Text("Store Name (e.g. Campus Store)") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { if (storeName.isNotBlank()) onStart(storeName) },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Start Run")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color.Gray)
-            }
-        }
-    )
 }

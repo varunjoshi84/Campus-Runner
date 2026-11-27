@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
 import com.example.campusrunner.AppContainer
@@ -145,7 +146,6 @@ fun NavGraph(container: AppContainer, modifier: Modifier = Modifier) {
                 )
             }
             composable(Screen.Runs.route) {
-                // Runs tab reuses HomeScreen active runs or active run view
                 HomeScreen(
                     runRepository = container.runRepository,
                     requestRepository = container.requestRepository,
@@ -155,6 +155,7 @@ fun NavGraph(container: AppContainer, modifier: Modifier = Modifier) {
             composable(Screen.Profile.route) {
                 ProfileScreen(
                     container = container,
+                    navController = navController,
                     onLoggedOut = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(0) { inclusive = true }
@@ -171,6 +172,7 @@ data class ProfileMenuItem(val title: String, val icon: ImageVector)
 @Composable
 fun ProfileScreen(
     container: AppContainer,
+    navController: NavController,
     onLoggedOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -181,6 +183,9 @@ fun ProfileScreen(
         ProfileMenuItem("Settings", Icons.Default.Settings),
         ProfileMenuItem("Help & Support", Icons.AutoMirrored.Filled.Help)
     )
+
+    var dialogTitle by remember { mutableStateOf<String?>(null) }
+    var dialogMessage by remember { mutableStateOf<String?>(null) }
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -244,7 +249,33 @@ fun ProfileScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { }
+                            .clickable {
+                                when (item.title) {
+                                    "My Requests" -> {
+                                        navController.navigate(Screen.Requests.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                    "My Runs" -> {
+                                        dialogTitle = "My Runs"
+                                        dialogMessage = "You can start or manage active runs from the Home screen."
+                                    }
+                                    "Saved Stores" -> {
+                                        dialogTitle = "Saved Stores"
+                                        dialogMessage = "Your favorite campus stores (Canteen, Stationery, Library Café) will appear here."
+                                    }
+                                    "Settings" -> {
+                                        dialogTitle = "Settings"
+                                        dialogMessage = "App version 1.0.0 · Connected to CampusRunner backend via ngrok."
+                                    }
+                                    "Help & Support" -> {
+                                        dialogTitle = "Help & Support"
+                                        dialogMessage = "Contact campus support at support@campusrunner.app or call student helpline."
+                                    }
+                                }
+                            }
                     ) {
                         Row(
                             modifier = Modifier
@@ -287,5 +318,22 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+
+    if (dialogTitle != null && dialogMessage != null) {
+        AlertDialog(
+            onDismissRequest = { dialogTitle = null },
+            title = { Text(dialogTitle!!) },
+            text = { Text(dialogMessage!!) },
+            confirmButton = {
+                Button(
+                    onClick = { dialogTitle = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("OK")
+                }
+            }
+        )
     }
 }
