@@ -1,13 +1,19 @@
 package com.example.campusrunner.ui.splash
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -20,8 +26,13 @@ fun SplashScreen(
     onNavigateNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scaleAnim = remember { Animatable(0.8f) }
+    val alphaAnim = remember { Animatable(0f) }
+
     LaunchedEffect(Unit) {
-        delay(1500)
+        scaleAnim.animateTo(1.0f, animationSpec = tween(700))
+        alphaAnim.animateTo(1.0f, animationSpec = tween(500))
+        delay(800)
         onNavigateNext()
     }
 
@@ -31,8 +42,8 @@ fun SplashScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1E1B4B),
-                        Color(0xFFEA580C)
+                        Color(0xFF181A20),
+                        Color(0xFF0F1014)
                     )
                 )
             ),
@@ -40,19 +51,49 @@ fun SplashScreen(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .scale(scaleAnim.value)
+                .alpha(alphaAnim.value)
         ) {
+            // Icon Card
+            Box(
+                modifier = Modifier
+                    .size(100.dp)
+                    .background(
+                        color = Color(0xFFE05624),
+                        shape = RoundedCornerShape(28.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "🏃‍♂️", fontSize = 52.sp)
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             Text(
-                text = "Campus\nRunner",
+                text = "CampusRunner",
                 color = Color.White,
-                fontSize = 42.sp,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
-                lineHeight = 48.sp,
-                modifier = Modifier.padding(bottom = 32.dp)
+                letterSpacing = (-0.5).sp
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "Peer-to-Peer Campus Delivery",
+                color = Color(0xFF9CA3AF),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(modifier = Modifier.height(48.dp))
+
             CircularProgressIndicator(
-                color = Color.White,
-                modifier = Modifier.size(36.dp)
+                color = Color(0xFFE05624),
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(32.dp)
             )
         }
     }

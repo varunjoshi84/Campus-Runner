@@ -90,7 +90,7 @@ fun OnboardingScreen(
             ) {
                 if (currentPage > 0) {
                     TextButton(onClick = { currentPage-- }) {
-                        Text("← Back", color = Color.Gray, fontSize = 15.sp)
+                        Text("← Back", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
                     }
                 } else {
                     Spacer(modifier = Modifier.width(48.dp))
@@ -98,7 +98,7 @@ fun OnboardingScreen(
 
                 if (!isLastPage) {
                     TextButton(onClick = onSkip) {
-                        Text("Skip", color = Color.Gray, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
                 } else {
                     Spacer(modifier = Modifier.width(48.dp))
@@ -122,12 +122,12 @@ fun OnboardingScreen(
                 ) {
                     // Badge
                     Surface(
-                        color = Color(0xFFFFF7ED),
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
                             text = page.badge,
-                            color = Color(0xFFEA580C),
+                            color = MaterialTheme.colorScheme.primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -142,7 +142,7 @@ fun OnboardingScreen(
                             .fillMaxWidth(0.85f)
                             .height(240.dp)
                             .clip(RoundedCornerShape(32.dp))
-                            .background(Color(0xFFFFF7ED)),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -157,6 +157,7 @@ fun OnboardingScreen(
                         text = page.title,
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                         lineHeight = 38.sp
                     )
@@ -166,7 +167,7 @@ fun OnboardingScreen(
                     Text(
                         text = page.description,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.Gray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 16.dp),
                         lineHeight = 22.sp
@@ -199,7 +200,7 @@ fun OnboardingScreen(
                                 .width(width)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isSelected) Color(0xFFEA580C) else Color(0xFFE2E8F0)
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
                                 )
                                 .clickable { currentPage = index }
                         )
@@ -218,7 +219,7 @@ fun OnboardingScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(27.dp)
                 ) {
                     Text(

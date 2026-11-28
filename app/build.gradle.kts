@@ -1,7 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun propOrDefault(key: String, default: String): String =
+    (localProps.getProperty(key) ?: project.findProperty(key)?.toString() ?: default).trim()
 
 android {
     namespace = "com.example.campusrunner"
@@ -17,10 +29,26 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val mapsApiKey = propOrDefault("MAPS_API_KEY", "")
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+
+        val webClientId = propOrDefault(
+            "GOOGLE_WEB_CLIENT_ID",
+            "182329908275-db65977bdahlhsar4h3ulath1nkea02p.apps.googleusercontent.com"
+        )
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$webClientId\"")
+        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
 
     buildTypes {
+        debug {
+            val devUrl = propOrDefault("API_BASE_URL_DEBUG", "https://campus-runner-ne5y.onrender.com/")
+            buildConfigField("String", "API_BASE_URL", "\"$devUrl\"")
+        }
         release {
+            val prodUrl = propOrDefault("API_BASE_URL_PROD", "https://campus-runner-ne5y.onrender.com/")
+            buildConfigField("String", "API_BASE_URL", "\"$prodUrl\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -33,6 +61,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -53,6 +82,11 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.11.0")
+
+    // Socket.IO for real-time updates
+    implementation("io.socket:socket.io-client:2.1.1") {
+        exclude(group = "org.json", module = "json")
+    }
 
     // Location
     implementation("com.google.android.gms:play-services-location:21.3.0")

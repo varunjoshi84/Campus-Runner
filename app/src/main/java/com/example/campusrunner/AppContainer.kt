@@ -5,30 +5,43 @@ import com.example.campusrunner.data.TokenStore
 import com.example.campusrunner.data.local.AppDatabase
 import com.example.campusrunner.data.remote.ApiService
 import com.example.campusrunner.data.remote.AuthInterceptor
+import com.example.campusrunner.data.remote.SessionEvents
+import com.example.campusrunner.data.remote.SocketManager
 import com.example.campusrunner.data.repository.AuthRepository
+import com.example.campusrunner.data.repository.NotificationRepository
 import com.example.campusrunner.data.repository.RequestRepository
 import com.example.campusrunner.data.repository.RunRepository
+import com.example.campusrunner.data.repository.StoreRepository
 import com.example.campusrunner.location.LocationClient
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 class AppContainer(context: Context) {
-    val tokenStore = TokenStore(context)
+    val appContext: Context = context.applicationContext
+    val tokenStore = TokenStore(appContext)
+    val socketManager = SocketManager(tokenStore)
 
-    private val authInterceptor = AuthInterceptor(tokenStore)
+    private val authInterceptor = AuthInterceptor(tokenStore) {
+        socketManager.disconnect()
+        SessionEvents.notifyExpired()
+    }
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+        level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
     }
 
     private val okHttpClient = OkHttpClient.Builder()
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(25, TimeUnit.SECONDS)
         .addInterceptor(authInterceptor)
         .addInterceptor(loggingInterceptor)
         .build()
 
     private val retrofit = Retrofit.Builder()
-        .baseUrl("https://bats-backfire-rebuff.ngrok-free.dev/")
+        .baseUrl(BuildConfig.API_BASE_URL)
         .client(okHttpClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
@@ -38,7 +51,9 @@ class AppContainer(context: Context) {
     private val database = AppDatabase()
 
     val authRepository = AuthRepository(apiService, tokenStore)
-    val runRepository = RunRepository(apiService, database)
+    val runRepository = RunRepository(apiService, database, tokenStore)
     val requestRepository = RequestRepository(apiService, database)
-    val locationClient = LocationClient(context)
+    val storeRepository = StoreRepository(apiService)
+    val notificationRepository = NotificationRepository(apiService)
+    val locationClient = LocationClient(appContext)
 }

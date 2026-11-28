@@ -1,10 +1,16 @@
 package com.example.campusrunner.data.remote
 
 import com.example.campusrunner.data.TokenStore
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.Interceptor
 import okhttp3.Response
 
-class AuthInterceptor(private val tokenStore: TokenStore) : Interceptor {
+class AuthInterceptor(
+    private val tokenStore: TokenStore,
+    private val onUnauthorized: () -> Unit = {}
+) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
         val token = tokenStore.token
@@ -15,6 +21,21 @@ class AuthInterceptor(private val tokenStore: TokenStore) : Interceptor {
         } else {
             original
         }
-        return chain.proceed(request)
+        val response = chain.proceed(request)
+        val path = original.url.encodedPath
+        if (response.code == 401 && !path.startsWith("/auth/")) {
+            tokenStore.clearSession()
+            onUnauthorized()
+        }
+        return response
+    }
+}
+
+object SessionEvents {
+    private val _sessionExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val sessionExpired: SharedFlow<Unit> = _sessionExpired.asSharedFlow()
+
+    fun notifyExpired() {
+        _sessionExpired.tryEmit(Unit)
     }
 }
