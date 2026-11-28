@@ -1,18 +1,6 @@
 const router = require('express').Router();
 const auth = require('../middleware/auth');
-const { Store, Op } = require('../models');
-
-function haversineMeters(lat1, lng1, lat2, lng2) {
-  if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
-  const R = 6371000;
-  const toRad = (d) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-}
+const { sequelize } = require('../models');
 
 // GET /stores?lat=&lng=&search=&category=
 router.get('/', auth, async (req, res) => {
@@ -20,39 +8,53 @@ router.get('/', auth, async (req, res) => {
   const lng = req.query.lng != null ? parseFloat(req.query.lng) : null;
   const search = (req.query.search || '').trim();
   const category = (req.query.category || '').trim();
+  const hasCoords = lat != null && !isNaN(lat) && lng != null && !isNaN(lng);
 
-  const where = {};
+  const conditions = [];
+  const replacements = {};
+
   if (search) {
-    where[Op.or] = [
-      { name: { [Op.iLike]: `%${search}%` } },
-      { category: { [Op.iLike]: `%${search}%` } },
-      { address: { [Op.iLike]: `%${search}%` } },
-    ];
+    conditions.push('(s.name ILIKE :search OR s.category ILIKE :search OR s.address ILIKE :search)');
+    replacements.search = `%${search}%`;
   }
   if (category && category.toLowerCase() !== 'all') {
-    where.category = { [Op.iLike]: `%${category}%` };
+    conditions.push('s.category ILIKE :category');
+    replacements.category = `%${category}%`;
+  }
+  if (hasCoords) {
+    replacements.lat = lat;
+    replacements.lng = lng;
   }
 
-  const stores = await Store.findAll({ where, order: [['name', 'ASC']] });
-  const result = stores.map((s) => ({
-    id: s.id,
-    name: s.name,
-    category: s.category,
-    lat: s.lat,
-    lng: s.lng,
-    placeId: s.placeId,
-    address: s.address,
-    distanceMeters:
-      lat != null && !isNaN(lat) && lng != null && !isNaN(lng)
-        ? haversineMeters(lat, lng, s.lat, s.lng)
-        : null,
-  }));
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const distanceSql = hasCoords
+    ? `ROUND(
+         ST_Distance(
+           COALESCE(s.location, ST_SetSRID(ST_MakePoint(s.lng, s.lat), 4326)::geography),
+           ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
+         )
+       )::int`
+    : 'NULL';
 
-  if (lat != null && !isNaN(lat) && lng != null && !isNaN(lng)) {
-    result.sort((a, b) => (a.distanceMeters ?? 999999) - (b.distanceMeters ?? 999999));
-  }
+  const orderSql = hasCoords ? '"distanceMeters" ASC NULLS LAST, s.name ASC' : 's.name ASC';
 
-  res.json(result);
+  const [rows] = await sequelize.query(
+    `SELECT
+       s.id,
+       s.name,
+       s.category,
+       s.lat,
+       s.lng,
+       s.place_id AS "placeId",
+       s.address,
+       ${distanceSql} AS "distanceMeters"
+     FROM stores s
+     ${whereSql}
+     ORDER BY ${orderSql}`,
+    { replacements }
+  );
+
+  res.json(rows);
 });
 
 module.exports = router;

@@ -43,11 +43,23 @@ import com.example.campusrunner.data.repository.StoreRepository
 import com.example.campusrunner.location.LocationProvider
 import com.example.campusrunner.location.LocationResult
 import com.example.campusrunner.location.RunnerLocationService
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.*
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.ui.viewinterop.AndroidView
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition as MapLibreCameraPosition
+import org.maplibre.android.geometry.LatLng as MapLibreLatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -643,98 +655,21 @@ fun HomeScreen(
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             } else if (showMapView) {
-                val hasMapsKey = BuildConfig.MAPS_API_KEY.isNotBlank() &&
-                    BuildConfig.MAPS_API_KEY != "YOUR_GOOGLE_MAPS_API_KEY"
-                if (!hasMapsKey) {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                "Google Maps API Key Not Configured",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                "Add MAPS_API_KEY=... to local.properties to render Google Maps. Showing usable shop list below.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    ShopAndRunnerList(
-                        shops = filteredShops,
-                        runs = filteredRuns,
-                        myRun = myRun,
-                        savedStoreNames = savedStoreNames,
-                        onToggleSave = { savedStoreNames = tokenStore.toggleSavedStore(it.name) },
-                        onSelectShop = { selectedShopForRequest = it },
-                        onSelectRun = { selectedRunForRequest = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    val cameraPositionState = rememberCameraPositionState {
-                        position = CameraPosition.fromLatLngZoom(
-                            LatLng(viewModel.currentLat, viewModel.currentLng),
-                            15.5f
-                        )
-                    }
-                    LaunchedEffect(viewModel.currentLat, viewModel.currentLng) {
-                        cameraPositionState.animate(
-                            CameraUpdateFactory.newLatLngZoom(
-                                LatLng(viewModel.currentLat, viewModel.currentLng),
-                                15.5f
-                            )
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                    ) {
-                        GoogleMap(
-                            modifier = Modifier.fillMaxSize(),
-                            cameraPositionState = cameraPositionState,
-                            properties = MapProperties(isMyLocationEnabled = hasRealLocation),
-                            uiSettings = MapUiSettings(myLocationButtonEnabled = hasRealLocation)
-                        ) {
-                            filteredShops.forEach { shop ->
-                                Marker(
-                                    state = MarkerState(position = LatLng(shop.lat, shop.lng)),
-                                    title = shop.name,
-                                    snippet = "${shop.category} · ${CampusLocationConfig.formatDistance(shop.distanceMeters)}",
-                                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE),
-                                    onClick = {
-                                        inspectedShop = shop
-                                        true
-                                    }
-                                )
-                            }
-                            filteredRuns.forEach { run ->
-                                val isMyRun = myRun?.id == run.id || myRun?.runnerId == run.runnerId
-                                Marker(
-                                    state = MarkerState(position = LatLng(run.lat, run.lng)),
-                                    title = run.runnerName ?: "Runner",
-                                    snippet = if (isMyRun) "Your Active Run" else "At ${run.storeName}",
-                                    icon = BitmapDescriptorFactory.defaultMarker(
-                                        if (isMyRun) BitmapDescriptorFactory.HUE_AZURE else BitmapDescriptorFactory.HUE_GREEN
-                                    ),
-                                    onClick = {
-                                        if (!isMyRun) inspectedRun = run
-                                        true
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
+                // MapLibre + OpenStreetMap — no billing, no API key needed
+                OsmMapView(
+                    shops = filteredShops,
+                    runs = filteredRuns,
+                    myRun = myRun,
+                    centerLat = viewModel.currentLat,
+                    centerLng = viewModel.currentLng,
+                    onShopClick = { inspectedShop = it },
+                    onRunnerClick = { run -> if (myRun?.id != run.id) inspectedRun = run },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                )
+                Spacer(modifier = Modifier.height(10.dp))
             } else {
                 ShopAndRunnerList(
                     shops = filteredShops,
@@ -1062,4 +997,178 @@ fun StartRunSheet(
             }
         }
     )
+}
+
+// ---------------------------------------------------------------------------
+// OsmMapView — MapLibre Native Android rendering OpenStreetMap tiles
+// No API key, no billing. Markers drawn as coloured circles via Canvas.
+// ---------------------------------------------------------------------------
+@Composable
+private fun OsmMapView(
+    shops: List<CampusShop>,
+    runs: List<RunDto>,
+    myRun: RunDto?,
+    centerLat: Double,
+    centerLng: Double,
+    onShopClick: (CampusShop) -> Unit,
+    onRunnerClick: (RunDto) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+
+    // Initialise MapLibre once per process (idempotent)
+    MapLibre.getInstance(context)
+
+    // Raster tile URL — OSM standard tiles (free, no key)
+    val osmStyleJson = remember {
+        """
+        {
+          "version": 8,
+          "sources": {
+            "osm": {
+              "type": "raster",
+              "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+              "tileSize": 256,
+              "attribution": "© OpenStreetMap contributors"
+            }
+          },
+          "layers": [{
+            "id": "osm",
+            "type": "raster",
+            "source": "osm"
+          }]
+        }
+        """.trimIndent()
+    }
+
+    // Track latest shops/runs in refs so the AndroidView lambda can read them
+    // without being recreated (avoids MapView re-init on recomposition)
+    val shopsRef = rememberUpdatedState(shops)
+    val runsRef = rememberUpdatedState(runs)
+    val myRunRef = rememberUpdatedState(myRun)
+    val onShopClickRef = rememberUpdatedState(onShopClick)
+    val onRunnerClickRef = rememberUpdatedState(onRunnerClick)
+
+    fun buildFeatureCollection(
+        currentShops: List<CampusShop>,
+        currentRuns: List<RunDto>,
+        currentMyRun: RunDto?
+    ): FeatureCollection {
+        val features = mutableListOf<Feature>()
+        currentShops.forEach { shop ->
+            features.add(
+                Feature.fromGeometry(Point.fromLngLat(shop.lng, shop.lat)).apply {
+                    addStringProperty("kind", "shop")
+                    addStringProperty("icon", "shop-pin")
+                    addStringProperty("label", shop.name)
+                    addStringProperty("key", shop.name)
+                }
+            )
+        }
+        currentRuns.forEach { run ->
+            val isMine = currentMyRun?.id == run.id || currentMyRun?.runnerId == run.runnerId
+            features.add(
+                Feature.fromGeometry(Point.fromLngLat(run.lng, run.lat)).apply {
+                    addStringProperty("kind", "run")
+                    addStringProperty("icon", if (isMine) "myrun-pin" else "runner-pin")
+                    addStringProperty("label", run.runnerName ?: "Runner")
+                    addStringProperty("key", run.id)
+                }
+            )
+        }
+        return FeatureCollection.fromFeatures(features)
+    }
+
+    var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            MapView(ctx).also { mapView ->
+                mapView.onCreate(null)
+                mapView.getMapAsync { map: MapLibreMap ->
+                    mapRef = map
+                    // Load OSM style
+                    map.setStyle(Style.Builder().fromJson(osmStyleJson)) { style ->
+                        // Create marker bitmaps
+                        style.addImage("shop-pin", makeDotBitmap(0xFFE05624.toInt()))   // brand orange = shop
+                        style.addImage("runner-pin", makeDotBitmap(0xFF4CAF50.toInt())) // green = runner
+                        style.addImage("myrun-pin", makeDotBitmap(0xFF2196F3.toInt()))  // blue = my run
+
+                        val source = GeoJsonSource(
+                            "campus-markers-source",
+                            buildFeatureCollection(shopsRef.value, runsRef.value, myRunRef.value)
+                        )
+                        style.addSource(source)
+
+                        val symbolLayer = SymbolLayer("campus-markers-layer", "campus-markers-source")
+                            .withProperties(
+                                PropertyFactory.iconImage(Expression.get("icon")),
+                                PropertyFactory.iconSize(1.0f),
+                                PropertyFactory.iconAllowOverlap(true),
+                                PropertyFactory.iconIgnorePlacement(true),
+                                PropertyFactory.textField(Expression.get("label")),
+                                PropertyFactory.textSize(11f),
+                                PropertyFactory.textOffset(arrayOf(0f, 1.5f)),
+                                PropertyFactory.textColor(0xFF1F2937.toInt()),
+                                PropertyFactory.textHaloColor(0xFFFFFFFF.toInt()),
+                                PropertyFactory.textHaloWidth(1.5f),
+                                PropertyFactory.textOptional(true)
+                            )
+                        style.addLayer(symbolLayer)
+
+                        // Handle marker taps via MapLibre feature query
+                        map.addOnMapClickListener { latLng ->
+                            val screenPoint = map.projection.toScreenLocation(latLng)
+                            val hitFeatures = map.queryRenderedFeatures(screenPoint, "campus-markers-layer")
+                            val hit = hitFeatures.firstOrNull() ?: return@addOnMapClickListener false
+                            val kind = hit.getStringProperty("kind") ?: return@addOnMapClickListener false
+                            val key = hit.getStringProperty("key") ?: return@addOnMapClickListener false
+                            when (kind) {
+                                "shop" -> shopsRef.value.find { it.name == key }?.let { onShopClickRef.value(it) }
+                                "run" -> runsRef.value.find { it.id == key }?.let { onRunnerClickRef.value(it) }
+                            }
+                            true
+                        }
+                    }
+
+                    // Centre camera on LPU campus
+                    map.cameraPosition = MapLibreCameraPosition.Builder()
+                        .target(MapLibreLatLng(centerLat, centerLng))
+                        .zoom(15.5)
+                        .build()
+                }
+                mapView.onStart()
+                mapView.onResume()
+            }
+        },
+        update = { _ ->
+            mapRef?.getStyle { style ->
+                val src = style.getSourceAs<GeoJsonSource>("campus-markers-source")
+                src?.setGeoJson(buildFeatureCollection(shops, runs, myRun))
+            }
+        },
+        onReset = { mapView ->
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    )
+}
+
+/** Draw a filled circle bitmap for use as a MapLibre marker icon */
+private fun makeDotBitmap(colorInt: Int, sizePx: Int = 48): Bitmap {
+    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorInt }
+    val r = sizePx / 2f
+    canvas.drawCircle(r, r, r - 2, paint)
+    // white border
+    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+    canvas.drawCircle(r, r, r - 3, border)
+    return bmp
 }

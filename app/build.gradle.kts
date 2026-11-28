@@ -30,15 +30,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        val mapsApiKey = propOrDefault("MAPS_API_KEY", "")
-        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
-
         val webClientId = propOrDefault(
             "GOOGLE_WEB_CLIENT_ID",
             "182329908275-db65977bdahlhsar4h3ulath1nkea02p.apps.googleusercontent.com"
         )
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$webClientId\"")
-        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
 
     buildTypes {
@@ -96,9 +92,8 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
-    // Google Maps Compose
-    implementation("com.google.maps.android:maps-compose:4.3.3")
-    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    // MapLibre Native Android (OpenStreetMap tiles — no billing)
+    implementation("org.maplibre.gl:android-sdk:11.11.0")
 
     // Testing
     testImplementation(libs.junit)

@@ -1,75 +1,68 @@
 const router = require('express').Router();
 const auth = require('../middleware/auth');
-const { Run, Request, User, Op } = require('../models');
+const { sequelize, Run, Request, User, Op } = require('../models');
 const { emitToAvailableRunners } = require('../realtime');
 
 const STALE_LOCATION_MS = 15 * 60 * 1000; // 15 minutes
-
-function haversineMeters(lat1, lng1, lat2, lng2) {
-  if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
-  const R = 6371000;
-  const toRad = (d) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-}
 
 // GET /runs?lat=..&lng=..&search=..&radiusKm=..
 router.get('/', auth, async (req, res) => {
   const lat = parseFloat(req.query.lat);
   const lng = parseFloat(req.query.lng);
-  const search = req.query.search || '';
+  const search = (req.query.search || '').trim();
   const radiusKm = Math.min(Math.max(parseFloat(req.query.radiusKm) || 2.0, 0.2), 10.0);
 
   if (isNaN(lat) || isNaN(lng)) {
     return res.status(400).json({ error: 'lat/lng required' });
   }
 
-  const degDelta = radiusKm / 111.0;
-  const staleCutoff = new Date(Date.now() - STALE_LOCATION_MS);
+  const radiusMeters = radiusKm * 1000;
+  const now = new Date();
+  const staleCutoff = new Date(now.getTime() - STALE_LOCATION_MS);
 
-  const whereClause = {
-    active: true,
-    isAvailable: true,
-    expiresAt: { [Op.gt]: new Date() },
-    lastSeenAt: { [Op.gte]: staleCutoff },
-    lat: { [Op.between]: [lat - degDelta, lat + degDelta] },
-    lng: { [Op.between]: [lng - degDelta, lng + degDelta] },
-  };
-
-  if (search.trim()) {
-    whereClause.storeName = { [Op.iLike]: `%${search.trim()}%` };
-  }
-
-  const runs = await Run.findAll({
-    where: whereClause,
-    include: [
-      {
-        model: User,
-        as: 'runner',
-        attributes: ['name'],
+  const [rows] = await sequelize.query(
+    `SELECT
+       r.id,
+       r.runner_id AS "runnerId",
+       r.store_name AS "storeName",
+       r.lat,
+       r.lng,
+       r.is_available AS "isAvailable",
+       r.last_seen_at AS "lastSeenAt",
+       r.expires_at AS "expiresAt",
+       u.name AS "runnerName",
+       ROUND(
+         ST_Distance(
+           COALESCE(r.location, ST_SetSRID(ST_MakePoint(r.lng, r.lat), 4326)::geography),
+           ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
+         )
+       )::int AS "distanceMeters"
+     FROM runs r
+     LEFT JOIN users u ON u.id = r.runner_id
+     WHERE r.active = true
+       AND r.is_available = true
+       AND r.expires_at > (:now::timestamptz AT TIME ZONE 'UTC')
+       AND r.last_seen_at >= (:staleCutoff::timestamptz AT TIME ZONE 'UTC')
+       AND ST_DWithin(
+         COALESCE(r.location, ST_SetSRID(ST_MakePoint(r.lng, r.lat), 4326)::geography),
+         ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography,
+         :radiusMeters
+       )
+       ${search ? 'AND r.store_name ILIKE :search' : ''}
+     ORDER BY "distanceMeters" ASC, r.last_seen_at DESC`,
+    {
+      replacements: {
+        lat,
+        lng,
+        radiusMeters,
+        now: now.toISOString(),
+        staleCutoff: staleCutoff.toISOString(),
+        search: `%${search}%`,
       },
-    ],
-    order: [['lastSeenAt', 'DESC']],
-  });
+    }
+  );
 
-  const response = runs.map((r) => ({
-    id: r.id,
-    runnerId: r.runnerId,
-    storeName: r.storeName,
-    lat: r.lat,
-    lng: r.lng,
-    isAvailable: r.isAvailable,
-    lastSeenAt: r.lastSeenAt,
-    expiresAt: r.expiresAt,
-    runnerName: r.runner ? r.runner.name : null,
-    distanceMeters: haversineMeters(lat, lng, r.lat, r.lng),
-  }));
-
-  res.json(response);
+  res.json(rows);
 });
 
 // GET /runs/mine -> active run of current user (or null)
