@@ -1,0 +1,322 @@
+package com.example.campusrunner.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.campusrunner.data.CampusLocationConfig
+import com.example.campusrunner.data.CampusShop
+import com.example.campusrunner.data.TokenStore
+import com.example.campusrunner.data.remote.CreateRequestRequest
+import com.example.campusrunner.data.remote.RealtimeEvent
+import com.example.campusrunner.data.remote.RunDto
+import com.example.campusrunner.data.remote.SocketManager
+import com.example.campusrunner.data.repository.NotificationRepository
+import com.example.campusrunner.data.repository.RequestRepository
+import com.example.campusrunner.data.repository.RunRepository
+import com.example.campusrunner.data.repository.StoreRepository
+import com.example.campusrunner.location.LocationProvider
+import com.example.campusrunner.location.LocationResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class HomeViewModel(
+    private val runRepository: RunRepository,
+    private val requestRepository: RequestRepository,
+    private val storeRepository: StoreRepository,
+    private val notificationRepository: NotificationRepository,
+    private val locationClient: LocationProvider,
+    private val tokenStore: TokenStore,
+    private val socketManager: SocketManager? = null
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(
+        HomeUiState(
+            firstName = resolveFirstName(tokenStore.userName),
+            savedStoreNames = tokenStore.savedStoreNames
+        )
+    )
+    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    init {
+        refreshData()
+        observeRealtimeEvents()
+    }
+
+    private fun observeRealtimeEvents() {
+        viewModelScope.launch {
+            socketManager?.events?.collect { event ->
+                when (event) {
+                    is RealtimeEvent.RunnerAvailabilityChanged,
+                    is RealtimeEvent.NotificationReceived,
+                    is RealtimeEvent.Reconnected -> refreshData()
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    fun refreshData() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+
+            val loc = locationClient.getCurrentLocation()
+            val (lat, lng, hasReal, needsPerm, gpsOff, locStatus) = when (loc) {
+                is LocationResult.Success -> LocationSnapshot(
+                    lat = loc.lat,
+                    lng = loc.lng,
+                    hasReal = true,
+                    needsPerm = false,
+                    gpsOff = false,
+                    status = CampusLocationConfig.LPU_CAMPUS_NAME
+                )
+                is LocationResult.PermissionDenied -> LocationSnapshot(
+                    lat = _uiState.value.currentLat,
+                    lng = _uiState.value.currentLng,
+                    hasReal = false,
+                    needsPerm = true,
+                    gpsOff = false,
+                    status = "Location permission needed (showing LPU campus)"
+                )
+                is LocationResult.GpsDisabled -> LocationSnapshot(
+                    lat = _uiState.value.currentLat,
+                    lng = _uiState.value.currentLng,
+                    hasReal = false,
+                    needsPerm = false,
+                    gpsOff = true,
+                    status = "GPS disabled (showing LPU campus)"
+                )
+                is LocationResult.Error -> LocationSnapshot(
+                    lat = _uiState.value.currentLat,
+                    lng = _uiState.value.currentLng,
+                    hasReal = false,
+                    needsPerm = false,
+                    gpsOff = false,
+                    status = "Using LPU campus area"
+                )
+            }
+
+            val runs = runRepository.getNearbyRuns(lat, lng)
+            val shops = storeRepository.getStores(lat, lng)
+            val myRun = runRepository.getMyActiveRun()
+            val notifResp = notificationRepository.getNotifications()
+
+            _uiState.update { current ->
+                current.copy(
+                    firstName = resolveFirstName(tokenStore.userName),
+                    savedStoreNames = tokenStore.savedStoreNames,
+                    currentLat = lat,
+                    currentLng = lng,
+                    hasRealLocation = hasReal,
+                    needsLocationPermission = needsPerm,
+                    gpsDisabled = gpsOff,
+                    locationStatus = locStatus,
+                    runs = runs,
+                    shops = shops,
+                    filteredRuns = filterRuns(runs, current.searchQuery),
+                    filteredShops = filterShops(shops, current.selectedCategory, current.searchQuery),
+                    myRun = myRun,
+                    unreadNotifications = notifResp.unreadCount,
+                    notifications = notifResp.notifications,
+                    isLoading = false
+                )
+            }
+        }
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { current ->
+            current.copy(
+                searchQuery = query,
+                filteredShops = filterShops(current.shops, current.selectedCategory, query),
+                filteredRuns = filterRuns(current.runs, query)
+            )
+        }
+    }
+
+    fun onCategorySelected(category: String) {
+        _uiState.update { current ->
+            current.copy(
+                selectedCategory = category,
+                filteredShops = filterShops(current.shops, category, current.searchQuery)
+            )
+        }
+    }
+
+    fun toggleMapView() {
+        _uiState.update { it.copy(showMapView = !it.showMapView) }
+    }
+
+    fun toggleSavedStore(shop: CampusShop) {
+        val updated = tokenStore.toggleSavedStore(shop.name)
+        _uiState.update { it.copy(savedStoreNames = updated) }
+    }
+
+    fun setShowStartRunSheet(show: Boolean) {
+        _uiState.update { it.copy(showStartRunSheet = show) }
+    }
+
+    fun setShowNotificationsSheet(show: Boolean) {
+        _uiState.update { it.copy(showNotificationsSheet = show) }
+    }
+
+    fun inspectShop(shop: CampusShop?) {
+        _uiState.update { it.copy(inspectedShop = shop) }
+    }
+
+    fun inspectRun(run: RunDto?) {
+        _uiState.update { it.copy(inspectedRun = run) }
+    }
+
+    fun openBuyForMeForShop(shop: CampusShop) {
+        _uiState.update {
+            it.copy(
+                inspectedShop = null,
+                selectedShopForRequest = shop,
+                selectedRunForRequest = null
+            )
+        }
+    }
+
+    fun openBuyForMeForRun(run: RunDto) {
+        _uiState.update {
+            it.copy(
+                inspectedRun = null,
+                selectedRunForRequest = run,
+                selectedShopForRequest = null
+            )
+        }
+    }
+
+    fun dismissBuyForMe() {
+        _uiState.update {
+            it.copy(
+                actionError = null,
+                selectedShopForRequest = null,
+                selectedRunForRequest = null
+            )
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        viewModelScope.launch {
+            notificationRepository.markAllRead()
+            _uiState.update { current ->
+                current.copy(
+                    unreadNotifications = 0,
+                    notifications = current.notifications.map { it.copy(isRead = true) }
+                )
+            }
+        }
+    }
+
+    fun startRun(storeName: String, lat: Double, lng: Double, onSuccess: (RunDto) -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(actionError = null) }
+            val res = runRepository.createRun(storeName, lat, lng)
+            if (res.isSuccess) {
+                val created = res.getOrNull()!!
+                _uiState.update { it.copy(myRun = created, showStartRunSheet = false) }
+                socketManager?.setRunnerSubscribed(true)
+                refreshData()
+                onSuccess(created)
+            } else {
+                _uiState.update {
+                    it.copy(actionError = res.exceptionOrNull()?.message ?: "Could not start Runner Mode")
+                }
+            }
+        }
+    }
+
+    fun endRun(runId: String, onEnded: () -> Unit = {}) {
+        viewModelScope.launch {
+            val res = runRepository.endRun(runId)
+            if (res.isSuccess) {
+                _uiState.update { it.copy(myRun = null) }
+                socketManager?.setRunnerSubscribed(false)
+                refreshData()
+                onEnded()
+            } else {
+                _uiState.update {
+                    it.copy(actionError = res.exceptionOrNull()?.message ?: "Failed to stop Runner Mode")
+                }
+            }
+        }
+    }
+
+    fun submitBuyForMeRequest(request: CreateRequestRequest, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingRequest = true, actionError = null) }
+            val res = requestRepository.createBuyForMeRequest(request)
+            _uiState.update { it.copy(isSubmittingRequest = false) }
+            if (res.isSuccess) {
+                _uiState.update {
+                    it.copy(selectedShopForRequest = null, selectedRunForRequest = null)
+                }
+                onSuccess()
+            } else {
+                _uiState.update {
+                    it.copy(actionError = res.exceptionOrNull()?.message ?: "Failed to submit request")
+                }
+            }
+        }
+    }
+
+    private fun resolveFirstName(fullName: String?): String =
+        (fullName ?: "Student").trim().split(" ").firstOrNull().orEmpty().ifBlank { "Student" }
+
+    private fun filterShops(
+        shops: List<CampusShop>,
+        category: String,
+        query: String
+    ): List<CampusShop> = shops.filter { shop ->
+        val matchesCategory = category == "All" || shop.category.equals(category, ignoreCase = true)
+        val matchesSearch = query.isBlank() ||
+            shop.name.contains(query, ignoreCase = true) ||
+            shop.category.contains(query, ignoreCase = true)
+        matchesCategory && matchesSearch
+    }
+
+    private fun filterRuns(runs: List<RunDto>, query: String): List<RunDto> = runs.filter { run ->
+        query.isBlank() ||
+            run.storeName.contains(query, ignoreCase = true) ||
+            (run.runnerName?.contains(query, ignoreCase = true) == true)
+    }
+
+    private data class LocationSnapshot(
+        val lat: Double,
+        val lng: Double,
+        val hasReal: Boolean,
+        val needsPerm: Boolean,
+        val gpsOff: Boolean,
+        val status: String
+    )
+
+    class Factory(
+        private val runRepository: RunRepository,
+        private val requestRepository: RequestRepository,
+        private val storeRepository: StoreRepository,
+        private val notificationRepository: NotificationRepository,
+        private val locationClient: LocationProvider,
+        private val tokenStore: TokenStore,
+        private val socketManager: SocketManager
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
+                @Suppress("UNCHECKED_CAST")
+                return HomeViewModel(
+                    runRepository,
+                    requestRepository,
+                    storeRepository,
+                    notificationRepository,
+                    locationClient,
+                    tokenStore,
+                    socketManager
+                ) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class")
+        }
+    }
+}
