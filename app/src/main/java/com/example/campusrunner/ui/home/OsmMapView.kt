@@ -46,26 +46,8 @@ fun OsmMapView(
     val context = LocalContext.current
     MapLibre.getInstance(context)
 
-    val osmStyleJson = remember {
-        """
-        {
-          "version": 8,
-          "sources": {
-            "osm": {
-              "type": "raster",
-              "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-              "tileSize": 256,
-              "attribution": "© OpenStreetMap contributors"
-            }
-          },
-          "layers": [{
-            "id": "osm",
-            "type": "raster",
-            "source": "osm"
-          }]
-        }
-        """.trimIndent()
-    }
+    // OpenFreeMap vector style (OpenStreetMap data — free, no API key, no tile-policy block)
+    val osmStyleUrl = "https://tiles.openfreemap.org/styles/liberty"
 
     val shopsRef = rememberUpdatedState(shops)
     val runsRef = rememberUpdatedState(runs)
@@ -82,7 +64,7 @@ fun OsmMapView(
                 mapView.onCreate(null)
                 mapView.getMapAsync { map: MapLibreMap ->
                     mapRef = map
-                    map.setStyle(Style.Builder().fromJson(osmStyleJson)) { style ->
+                    map.setStyle(Style.Builder().fromUri(osmStyleUrl)) { style ->
                         style.addImage("shop-pin", makeDotBitmap(0xFFE05624.toInt()))
                         style.addImage("runner-pin", makeDotBitmap(0xFF4CAF50.toInt()))
                         style.addImage("myrun-pin", makeDotBitmap(0xFF2196F3.toInt()))
