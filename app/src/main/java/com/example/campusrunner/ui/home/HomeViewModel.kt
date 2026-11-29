@@ -16,10 +16,12 @@ import com.example.campusrunner.data.repository.RunRepository
 import com.example.campusrunner.data.repository.StoreRepository
 import com.example.campusrunner.location.LocationProvider
 import com.example.campusrunner.location.LocationResult
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
@@ -43,6 +45,35 @@ class HomeViewModel(
     init {
         refreshData()
         observeRealtimeEvents()
+        startPeriodicSync()
+    }
+
+    private fun startPeriodicSync() {
+        viewModelScope.launch {
+            while (isActive) {
+                delay(15_000)
+                refreshRunsAndNotifications()
+            }
+        }
+    }
+
+    fun refreshRunsAndNotifications() {
+        viewModelScope.launch {
+            val lat = _uiState.value.currentLat
+            val lng = _uiState.value.currentLng
+            val runs = runRepository.getNearbyRuns(lat, lng)
+            val myRun = runRepository.getMyActiveRun()
+            val notifResp = notificationRepository.getNotifications()
+            _uiState.update { current ->
+                current.copy(
+                    runs = runs,
+                    filteredRuns = filterRuns(runs, current.searchQuery),
+                    myRun = myRun,
+                    unreadNotifications = notifResp.unreadCount,
+                    notifications = notifResp.notifications
+                )
+            }
+        }
     }
 
     private fun observeRealtimeEvents() {

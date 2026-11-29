@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const auth = require('../middleware/auth');
 const { sequelize, Run, Request, User, Op } = require('../models');
-const { emitToAvailableRunners } = require('../realtime');
+const { emitToAll } = require('../realtime');
 
 const STALE_LOCATION_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -10,7 +10,7 @@ router.get('/', auth, async (req, res) => {
   const lat = parseFloat(req.query.lat);
   const lng = parseFloat(req.query.lng);
   const search = (req.query.search || '').trim();
-  const radiusKm = Math.min(Math.max(parseFloat(req.query.radiusKm) || 2.0, 0.2), 10.0);
+  const radiusKm = Math.min(Math.max(parseFloat(req.query.radiusKm) || 5.0, 0.2), 25.0);
 
   if (isNaN(lat) || isNaN(lng)) {
     return res.status(400).json({ error: 'lat/lng required' });
@@ -147,7 +147,7 @@ router.post('/', auth, async (req, res) => {
     expiresAt,
   });
 
-  emitToAvailableRunners('runner_availability', {
+  emitToAll('runner_availability', {
     runnerId: req.uid,
     runId: run.id,
     available: true,
@@ -198,7 +198,7 @@ router.post('/:id/end', auth, async (req, res) => {
   );
 
   if (affected) {
-    emitToAvailableRunners('runner_availability', {
+    emitToAll('runner_availability', {
       runnerId: req.uid,
       runId: req.params.id,
       available: false,
@@ -214,7 +214,7 @@ router.post('/offline', auth, async (req, res) => {
     { active: false, isAvailable: false },
     { where: { runnerId: req.uid, active: true } }
   );
-  emitToAvailableRunners('runner_availability', {
+  emitToAll('runner_availability', {
     runnerId: req.uid,
     available: false,
   });

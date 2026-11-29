@@ -52,6 +52,11 @@ function emitToAvailableRunners(event, payload) {
   io.to('runners:available').emit(event, payload);
 }
 
+function emitToAll(event, payload) {
+  if (!io) return;
+  io.emit(event, payload);
+}
+
 async function notifyUser(userId, { title, body, type, referenceId = null, event = null, payload = null }) {
   if (!userId) return null;
   try {
@@ -87,5 +92,6 @@ module.exports = {
   initSocket,
   emitToUser,
   emitToAvailableRunners,
+  emitToAll,
   notifyUser,
 };

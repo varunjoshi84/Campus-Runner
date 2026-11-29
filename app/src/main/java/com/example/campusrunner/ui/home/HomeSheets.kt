@@ -24,9 +24,21 @@ import com.example.campusrunner.data.remote.RunDto
 @Composable
 fun ShopDetailBottomSheet(
     shop: CampusShop,
+    runs: List<RunDto>,
+    myRun: RunDto?,
     onDismiss: () -> Unit,
+    onSelectRunner: (RunDto) -> Unit,
     onBuyForMe: (CampusShop) -> Unit
 ) {
+    val nearbyRunners = remember(shop, runs, myRun) {
+        runs.filter { it.id != myRun?.id && it.runnerId != myRun?.runnerId }
+            .map { run ->
+                val dist = CampusLocationConfig.distanceMeters(shop.lat, shop.lng, run.lat, run.lng)
+                run to dist
+            }
+            .sortedBy { it.second }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(shop.name, style = MaterialTheme.typography.titleLarge)
@@ -36,6 +48,74 @@ fun ShopDetailBottomSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Nearby Runners (${nearbyRunners.size})",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (nearbyRunners.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No active runners right at this shop yet. You can still post a Buy For Me request and nearby runners will be notified.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(nearbyRunners) { (run, distFromShop) ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = run.runnerName ?: "Campus Runner",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                    Text(
+                                        text = "At ${run.storeName} · ${CampusLocationConfig.formatDistance(distFromShop)} from shop",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    onClick = { onSelectRunner(run) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("Request", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = { onBuyForMe(shop) },

@@ -283,6 +283,7 @@ fun ShopAndRunnerList(
     myRun: RunDto?,
     savedStoreNames: Set<String>,
     onToggleSave: (CampusShop) -> Unit,
+    onInspectShop: (CampusShop) -> Unit,
     onSelectShop: (CampusShop) -> Unit,
     onSelectRun: (RunDto) -> Unit,
     modifier: Modifier = Modifier
@@ -332,6 +333,7 @@ fun ShopAndRunnerList(
                 CampusShopCard(
                     shop = shop,
                     isSaved = savedStoreNames.contains(shop.name),
+                    onClick = { onInspectShop(shop) },
                     onToggleSave = { onToggleSave(shop) },
                     onBuyForMe = { onSelectShop(shop) }
                 )
@@ -387,13 +389,16 @@ private fun ActiveRunnerCard(
 private fun CampusShopCard(
     shop: CampusShop,
     isSaved: Boolean,
+    onClick: () -> Unit,
     onToggleSave: () -> Unit,
     onBuyForMe: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier

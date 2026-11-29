@@ -3,6 +3,8 @@ package com.example.campusrunner.ui.home
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
+import kotlin.math.hypot
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,15 +95,66 @@ fun OsmMapView(
 
                         map.addOnMapClickListener { latLng ->
                             val screenPoint = map.projection.toScreenLocation(latLng)
-                            val hit = map.queryRenderedFeatures(screenPoint, "campus-markers-layer")
-                                .firstOrNull() ?: return@addOnMapClickListener false
-                            val kind = hit.getStringProperty("kind") ?: return@addOnMapClickListener false
-                            val key = hit.getStringProperty("key") ?: return@addOnMapClickListener false
-                            when (kind) {
-                                "shop" -> shopsRef.value.find { it.name == key }?.let { onShopClickRef.value(it) }
-                                "run" -> runsRef.value.find { it.id == key }?.let { onRunnerClickRef.value(it) }
+                            val tapBox = RectF(
+                                screenPoint.x - 60f,
+                                screenPoint.y - 60f,
+                                screenPoint.x + 60f,
+                                screenPoint.y + 60f
+                            )
+                            val hit = map.queryRenderedFeatures(tapBox, "campus-markers-layer")
+                                .firstOrNull()
+                            if (hit != null) {
+                                val kind = hit.getStringProperty("kind")
+                                val key = hit.getStringProperty("key")
+                                when (kind) {
+                                    "shop" -> {
+                                        shopsRef.value.find { it.name == key }?.let {
+                                            onShopClickRef.value(it)
+                                            return@addOnMapClickListener true
+                                        }
+                                    }
+                                    "run" -> {
+                                        runsRef.value.find { it.id == key }?.let {
+                                            onRunnerClickRef.value(it)
+                                            return@addOnMapClickListener true
+                                        }
+                                    }
+                                }
                             }
-                            true
+
+                            // Screen-space fallback in case vector style layer missed the tap
+                            val density = ctx.resources.displayMetrics.density
+                            val maxTapPx = 36f * density
+
+                            val nearestRun = runsRef.value
+                                .map { run ->
+                                    val pt = map.projection.toScreenLocation(LatLng(run.lat, run.lng))
+                                    run to hypot(pt.x - screenPoint.x, pt.y - screenPoint.y)
+                                }
+                                .filter { it.second <= maxTapPx }
+                                .minByOrNull { it.second }
+                                ?.first
+
+                            if (nearestRun != null) {
+                                onRunnerClickRef.value(nearestRun)
+                                return@addOnMapClickListener true
+                            }
+
+                            val nearestShop = shopsRef.value
+                                .map { shop ->
+                                    val pt = map.projection.toScreenLocation(LatLng(shop.lat, shop.lng))
+                                    shop to hypot(pt.x - screenPoint.x, pt.y - screenPoint.y)
+                                }
+                                .filter { it.second <= maxTapPx }
+                                .minByOrNull { it.second }
+                                ?.first
+
+                            if (nearestShop != null) {
+                                onShopClickRef.value(nearestShop)
+                                return@addOnMapClickListener true
+                            }
+
+                            false
                         }
                     }
 

@@ -233,6 +233,7 @@ fun HomeScreen(
                         myRun = state.myRun,
                         savedStoreNames = state.savedStoreNames,
                         onToggleSave = viewModel::toggleSavedStore,
+                        onInspectShop = viewModel::inspectShop,
                         onSelectShop = viewModel::openBuyForMeForShop,
                         onSelectRun = viewModel::openBuyForMeForRun,
                         modifier = Modifier.weight(1f)
@@ -259,7 +260,10 @@ fun HomeScreen(
     state.inspectedShop?.let { shop ->
         ShopDetailBottomSheet(
             shop = shop,
+            runs = state.runs,
+            myRun = state.myRun,
             onDismiss = { viewModel.inspectShop(null) },
+            onSelectRunner = viewModel::openBuyForMeForRun,
             onBuyForMe = viewModel::openBuyForMeForShop
         )
     }
