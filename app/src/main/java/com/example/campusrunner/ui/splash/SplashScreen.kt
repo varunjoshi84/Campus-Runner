@@ -42,8 +42,8 @@ fun SplashScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF181A20),
-                        Color(0xFF0F1014)
+                        Color(0xFF1A1F27),
+                        Color(0xFF101318)
                     )
                 )
             ),
@@ -61,7 +61,7 @@ fun SplashScreen(
                 modifier = Modifier
                     .size(100.dp)
                     .background(
-                        color = Color(0xFFE05624),
+                        color = Color(0xFFE85D04),
                         shape = RoundedCornerShape(28.dp)
                     ),
                 contentAlignment = Alignment.Center
@@ -91,7 +91,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(48.dp))
 
             CircularProgressIndicator(
-                color = Color(0xFFE05624),
+                color = Color(0xFFE85D04),
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(32.dp)
             )

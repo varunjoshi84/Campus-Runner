@@ -67,7 +67,7 @@ class HomeViewModel(
             _uiState.update { current ->
                 current.copy(
                     runs = runs,
-                    filteredRuns = filterRuns(runs, current.searchQuery),
+                    filteredRuns = filterRuns(runs, current.shops, current.selectedCategory, current.searchQuery),
                     myRun = myRun,
                     unreadNotifications = notifResp.unreadCount,
                     notifications = notifResp.notifications
@@ -146,7 +146,7 @@ class HomeViewModel(
                     locationStatus = locStatus,
                     runs = runs,
                     shops = shops,
-                    filteredRuns = filterRuns(runs, current.searchQuery),
+                    filteredRuns = filterRuns(runs, shops, current.selectedCategory, current.searchQuery),
                     filteredShops = filterShops(shops, current.selectedCategory, current.searchQuery),
                     myRun = myRun,
                     unreadNotifications = notifResp.unreadCount,
@@ -162,7 +162,7 @@ class HomeViewModel(
             current.copy(
                 searchQuery = query,
                 filteredShops = filterShops(current.shops, current.selectedCategory, query),
-                filteredRuns = filterRuns(current.runs, query)
+                filteredRuns = filterRuns(current.runs, current.shops, current.selectedCategory, query)
             )
         }
     }
@@ -171,7 +171,8 @@ class HomeViewModel(
         _uiState.update { current ->
             current.copy(
                 selectedCategory = category,
-                filteredShops = filterShops(current.shops, category, current.searchQuery)
+                filteredShops = filterShops(current.shops, category, current.searchQuery),
+                filteredRuns = filterRuns(current.runs, current.shops, category, current.searchQuery)
             )
         }
     }
@@ -243,19 +244,27 @@ class HomeViewModel(
         }
     }
 
+    fun dismissActionError() {
+        _uiState.update { it.copy(actionError = null) }
+    }
+
     fun startRun(storeName: String, lat: Double, lng: Double, onSuccess: (RunDto) -> Unit = {}) {
+        if (_uiState.value.isStartingRun) return
         viewModelScope.launch {
-            _uiState.update { it.copy(actionError = null) }
+            _uiState.update { it.copy(actionError = null, isStartingRun = true) }
             val res = runRepository.createRun(storeName, lat, lng)
             if (res.isSuccess) {
                 val created = res.getOrNull()!!
-                _uiState.update { it.copy(myRun = created, showStartRunSheet = false) }
+                _uiState.update { it.copy(myRun = created, showStartRunSheet = false, isStartingRun = false) }
                 socketManager?.setRunnerSubscribed(true)
                 refreshData()
                 onSuccess(created)
             } else {
                 _uiState.update {
-                    it.copy(actionError = res.exceptionOrNull()?.message ?: "Could not start Runner Mode")
+                    it.copy(
+                        isStartingRun = false,
+                        actionError = res.exceptionOrNull()?.message ?: "Could not start Runner Mode"
+                    )
                 }
             }
         }
@@ -310,10 +319,28 @@ class HomeViewModel(
         matchesCategory && matchesSearch
     }
 
-    private fun filterRuns(runs: List<RunDto>, query: String): List<RunDto> = runs.filter { run ->
-        query.isBlank() ||
-            run.storeName.contains(query, ignoreCase = true) ||
-            (run.runnerName?.contains(query, ignoreCase = true) == true)
+    private fun filterRuns(
+        runs: List<RunDto>,
+        shops: List<CampusShop>,
+        category: String,
+        query: String
+    ): List<RunDto> {
+        val categoryStores = if (category == "All") {
+            null
+        } else {
+            shops.filter { it.category.equals(category, ignoreCase = true) }
+                .map { it.name.trim().lowercase() }
+                .toSet()
+        }
+        return runs.filter { run ->
+            val matchesCategory = categoryStores == null ||
+                categoryStores.contains(run.storeName.trim().lowercase()) ||
+                run.storeName.contains(category, ignoreCase = true)
+            val matchesSearch = query.isBlank() ||
+                run.storeName.contains(query, ignoreCase = true) ||
+                (run.runnerName?.contains(query, ignoreCase = true) == true)
+            matchesCategory && matchesSearch
+        }
     }
 
     private data class LocationSnapshot(

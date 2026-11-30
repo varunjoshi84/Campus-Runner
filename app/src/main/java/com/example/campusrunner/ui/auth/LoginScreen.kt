@@ -42,6 +42,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusrunner.BuildConfig
 import com.example.campusrunner.data.repository.AuthRepository
+import com.example.campusrunner.ui.components.ErrorBanner
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -248,19 +249,10 @@ fun LoginScreen(
 
             // Error Banner
             if (errorMessage != null) {
-                Surface(
-                    color = Color(0xFFFEE2E2),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = errorMessage!!,
-                        color = Color(0xFFDC2626),
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-                }
+                ErrorBanner(
+                    message = errorMessage!!,
+                    onDismiss = { viewModel.setErrorMessage(null) }
+                )
                 Spacer(modifier = Modifier.height(14.dp))
             }
 

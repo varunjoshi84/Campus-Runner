@@ -11,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,7 +19,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.campusrunner.data.CampusLocationConfig
+import com.example.campusrunner.data.CampusShops
+import com.example.campusrunner.data.remote.RealtimeEvent
 import com.example.campusrunner.data.remote.RequestDto
 import com.example.campusrunner.data.remote.RunDto
 import com.example.campusrunner.data.remote.RunHistoryResponse
@@ -28,9 +28,10 @@ import com.example.campusrunner.data.remote.SocketManager
 import com.example.campusrunner.data.repository.RequestRepository
 import com.example.campusrunner.data.repository.RunRepository
 import com.example.campusrunner.location.LocationProvider
-import com.example.campusrunner.location.LocationResult
 import com.example.campusrunner.location.RunnerLocationService
+import com.example.campusrunner.ui.components.ErrorBanner
 import com.example.campusrunner.ui.components.StatusChip
+import com.example.campusrunner.ui.home.StartRunSheet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +40,6 @@ import kotlinx.coroutines.launch
 class RunsDashboardViewModel(
     private val runRepository: RunRepository,
     private val requestRepository: RequestRepository,
-    private val locationProvider: LocationProvider,
     private val socketManager: SocketManager
 ) : ViewModel() {
     private val _activeRun = MutableStateFlow<RunDto?>(null)
@@ -54,13 +54,37 @@ class RunsDashboardViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _isToggling = MutableStateFlow(false)
+    val isToggling: StateFlow<Boolean> = _isToggling.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
     init {
         refresh()
+        viewModelScope.launch {
+            socketManager.events.collect { event ->
+                when (event) {
+                    is RealtimeEvent.NewRequest,
+                    is RealtimeEvent.RequestAccepted,
+                    is RealtimeEvent.RequestTaken,
+                    is RealtimeEvent.RequestCancelled,
+                    is RealtimeEvent.OrderStatusUpdated,
+                    is RealtimeEvent.RunnerAvailabilityChanged,
+                    is RealtimeEvent.Reconnected -> refresh(silent = true)
+                    else -> Unit
+                }
+            }
+        }
     }
 
-    fun refresh() {
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
+    fun refresh(silent: Boolean = false) {
         viewModelScope.launch {
-            _isLoading.value = true
+            if (!silent) _isLoading.value = true
             _activeRun.value = runRepository.getMyActiveRun()
             _history.value = runRepository.getRunHistory().getOrDefault(RunHistoryResponse())
             _tasks.value = requestRepository.getIncomingRequests()
@@ -68,53 +92,72 @@ class RunsDashboardViewModel(
         }
     }
 
-    fun toggleRunnerMode(enable: Boolean, onRunStarted: (RunDto) -> Unit, onRunStopped: () -> Unit) {
+    fun startRunAtShop(storeName: String, lat: Double, lng: Double, onRunStarted: (RunDto) -> Unit) {
+        if (_isToggling.value) return
         viewModelScope.launch {
-            if (enable) {
-                val loc = locationProvider.getCurrentLocation()
-                val lat = (loc as? LocationResult.Success)?.lat ?: CampusLocationConfig.LPU_LAT
-                val lng = (loc as? LocationResult.Success)?.lng ?: CampusLocationConfig.LPU_LNG
-                val res = runRepository.createRun("Campus Runner", lat, lng)
-                if (res.isSuccess) {
-                    val run = res.getOrNull()!!
-                    _activeRun.value = run
-                    socketManager.setRunnerSubscribed(true)
-                    onRunStarted(run)
-                    refresh()
-                }
+            _isToggling.value = true
+            _errorMessage.value = null
+            val res = runRepository.createRun(storeName, lat, lng)
+            _isToggling.value = false
+            if (res.isSuccess) {
+                val run = res.getOrNull()!!
+                _activeRun.value = run
+                socketManager.setRunnerSubscribed(true)
+                onRunStarted(run)
+                refresh(silent = true)
             } else {
-                runRepository.goOffline()
+                _errorMessage.value = res.exceptionOrNull()?.message ?: "Could not go online"
+            }
+        }
+    }
+
+    fun goOffline(onRunStopped: () -> Unit) {
+        if (_isToggling.value) return
+        viewModelScope.launch {
+            _isToggling.value = true
+            _errorMessage.value = null
+            val res = runRepository.goOffline()
+            _isToggling.value = false
+            if (res.isSuccess) {
                 _activeRun.value = null
                 socketManager.setRunnerSubscribed(false)
                 onRunStopped()
-                refresh()
+                refresh(silent = true)
+            } else {
+                _errorMessage.value = res.exceptionOrNull()?.message ?: "Could not go offline"
+                refresh(silent = true)
             }
         }
     }
 
     fun acceptTask(id: String) {
         viewModelScope.launch {
-            requestRepository.acceptRequest(id)
-            refresh()
+            val res = requestRepository.acceptRequest(id)
+            if (res.isFailure) {
+                _errorMessage.value = res.exceptionOrNull()?.message ?: "Could not accept request"
+            }
+            refresh(silent = true)
         }
     }
 
     fun rejectTask(id: String) {
         viewModelScope.launch {
-            requestRepository.rejectRequest(id)
-            refresh()
+            val res = requestRepository.rejectRequest(id)
+            if (res.isFailure) {
+                _errorMessage.value = res.exceptionOrNull()?.message ?: "Could not reject request"
+            }
+            refresh(silent = true)
         }
     }
 
     class Factory(
         private val runRepository: RunRepository,
         private val requestRepository: RequestRepository,
-        private val locationProvider: LocationProvider,
         private val socketManager: SocketManager
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             @Suppress("UNCHECKED_CAST")
-            return RunsDashboardViewModel(runRepository, requestRepository, locationProvider, socketManager) as T
+            return RunsDashboardViewModel(runRepository, requestRepository, socketManager) as T
         }
     }
 }
@@ -129,13 +172,16 @@ fun RunsScreen(
     modifier: Modifier = Modifier
 ) {
     val vm: RunsDashboardViewModel = viewModel(
-        factory = RunsDashboardViewModel.Factory(runRepository, requestRepository, locationProvider, socketManager)
+        factory = RunsDashboardViewModel.Factory(runRepository, requestRepository, socketManager)
     )
     val context = LocalContext.current
     val activeRun by vm.activeRun.collectAsState()
     val history by vm.history.collectAsState()
     val tasks by vm.tasks.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
+    val isToggling by vm.isToggling.collectAsState()
+    val errorMessage by vm.errorMessage.collectAsState()
+    var showShopPicker by remember { mutableStateOf(false) }
 
     val availableTasks = tasks.filter { it.status == "OPEN" }
     val activeDeliveries = tasks.filter { it.status in listOf("ACCEPTED", "SHOPPING", "PURCHASED", "BOUGHT", "ON_THE_WAY") }
@@ -157,6 +203,12 @@ fun RunsScreen(
                     IconButton(onClick = { vm.refresh() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.primary)
                     }
+                }
+            }
+
+            if (!errorMessage.isNullOrBlank() && !showShopPicker) {
+                item {
+                    ErrorBanner(message = errorMessage!!, onDismiss = vm::clearError)
                 }
             }
 
@@ -187,16 +239,13 @@ fun RunsScreen(
                         }
                         Switch(
                             checked = activeRun != null,
+                            enabled = !isToggling,
                             onCheckedChange = { checked ->
-                                vm.toggleRunnerMode(
-                                    enable = checked,
-                                    onRunStarted = { run ->
-                                        if (locationProvider.hasLocationPermission()) {
-                                            RunnerLocationService.start(context, run.id)
-                                        }
-                                    },
-                                    onRunStopped = { RunnerLocationService.stop(context) }
-                                )
+                                if (checked) {
+                                    showShopPicker = true
+                                } else {
+                                    vm.goOffline { RunnerLocationService.stop(context) }
+                                }
                             }
                         )
                     }
@@ -223,7 +272,7 @@ fun RunsScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text("Total Earnings", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("₹${history.totalEarnings}", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color(0xFF10B981))
+                            Text("₹${history.totalEarnings}", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.tertiary)
                         }
                     }
                 }
@@ -292,7 +341,7 @@ fun RunsScreen(
                                     modifier = Modifier.weight(1.3f),
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                 ) {
-                                    Text("Accept", color = Color.White)
+                                    Text("Accept", color = MaterialTheme.colorScheme.onPrimary)
                                 }
                             }
                         }
@@ -315,11 +364,31 @@ fun RunsScreen(
                             if (run.isAvailable) "Active" else "Ended",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (run.isAvailable) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (run.isAvailable) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
         }
+    }
+
+    if (showShopPicker) {
+        StartRunSheet(
+            shops = CampusShops.list,
+            errorMessage = errorMessage,
+            isStarting = isToggling,
+            onDismiss = {
+                showShopPicker = false
+                vm.clearError()
+            },
+            onStart = { name, lat, lng ->
+                vm.startRunAtShop(name, lat, lng) { run ->
+                    showShopPicker = false
+                    if (locationProvider.hasLocationPermission()) {
+                        RunnerLocationService.start(context, run.id)
+                    }
+                }
+            }
+        )
     }
 }

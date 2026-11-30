@@ -2,6 +2,7 @@ package com.example.campusrunner.ui.home
 
 import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,7 @@ import com.example.campusrunner.data.repository.RunRepository
 import com.example.campusrunner.data.repository.StoreRepository
 import com.example.campusrunner.location.LocationProvider
 import com.example.campusrunner.location.RunnerLocationService
+import com.example.campusrunner.ui.components.ErrorBanner
 import com.example.campusrunner.ui.requests.RequestDetailScreen
 
 @Composable
@@ -66,6 +68,9 @@ fun HomeScreen(
     ) {
         viewModel.refreshData()
     }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
 
     LaunchedEffect(Unit) {
         if (!locationClient.hasLocationPermission()) {
@@ -82,6 +87,9 @@ fun HomeScreen(
     LaunchedEffect(state.myRun?.id) {
         val active = state.myRun
         if (active != null && locationClient.hasLocationPermission()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
             RunnerLocationService.start(context, active.id)
         } else if (active == null) {
             RunnerLocationService.stop(context)
@@ -120,6 +128,14 @@ fun HomeScreen(
                 onToggleMapView = { viewModel.toggleMapView() },
                 onOpenNotifications = { viewModel.setShowNotificationsSheet(true) }
             )
+
+            if (!state.actionError.isNullOrBlank() && state.selectedShopForRequest == null && state.selectedRunForRequest == null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                ErrorBanner(
+                    message = state.actionError!!,
+                    onDismiss = viewModel::dismissActionError
+                )
+            }
 
             if (state.needsLocationPermission || state.gpsDisabled) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -246,7 +262,12 @@ fun HomeScreen(
     if (state.showStartRunSheet) {
         StartRunSheet(
             shops = state.shops.ifEmpty { CampusShops.list },
-            onDismiss = { viewModel.setShowStartRunSheet(false) },
+            errorMessage = state.actionError,
+            isStarting = state.isStartingRun,
+            onDismiss = {
+                viewModel.setShowStartRunSheet(false)
+                viewModel.dismissActionError()
+            },
             onStart = { storeName, lat, lng ->
                 viewModel.startRun(storeName, lat, lng) { created ->
                     if (locationClient.hasLocationPermission()) {

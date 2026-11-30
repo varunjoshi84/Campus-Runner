@@ -252,14 +252,15 @@ router.get('/incoming', auth, async (req, res) => {
     order: [['createdAt', 'DESC']],
   });
 
+  const rejections = await RequestRejection.findAll({
+    where: { runnerId: req.uid },
+    attributes: ['requestId'],
+  });
+  const rejectedIds = new Set(rejections.map((r) => r.requestId));
+
   // 2. Open unassigned broadcast requests (only if runner is currently available)
   let openNearbyRequests = [];
   if (myActiveRun) {
-    const rejections = await RequestRejection.findAll({
-      where: { runnerId: req.uid },
-      attributes: ['requestId'],
-    });
-    const rejectedIds = rejections.map((r) => r.requestId);
 
     const openWhere = {
       status: 'OPEN',
@@ -267,8 +268,8 @@ router.get('/incoming', auth, async (req, res) => {
       runnerId: null,
       requesterId: { [Op.ne]: req.uid },
     };
-    if (rejectedIds.length > 0) {
-      openWhere.id = { [Op.notIn]: rejectedIds };
+    if (rejectedIds.size > 0) {
+      openWhere.id = { [Op.notIn]: [...rejectedIds] };
     }
 
     const candidates = await Request.findAll({
@@ -288,6 +289,7 @@ router.get('/incoming', auth, async (req, res) => {
   const seen = new Set();
   const combined = [];
   for (const q of [...assignedOrRunRequests, ...runTiedRequests, ...openNearbyRequests]) {
+    if (q.status === 'OPEN' && rejectedIds.has(q.id)) continue;
     if (!seen.has(q.id)) {
       seen.add(q.id);
       combined.push(
@@ -380,6 +382,9 @@ router.post('/:id/payment', auth, async (req, res) => {
   if (confirmPayment) {
     if (!isRunner) {
       return res.status(403).json({ error: 'Only the assigned runner can confirm payment receipt' });
+    }
+    if (q.paymentStatus !== 'SUBMITTED') {
+      return res.status(400).json({ error: 'No payment has been submitted yet' });
     }
     q.paymentStatus = 'CONFIRMED';
     await q.save();
@@ -532,7 +537,7 @@ router.patch('/:id', auth, async (req, res) => {
   });
 
   if (!request) {
-    return res.status(403).json({ error: 'Not allowed' });
+    return res.status(404).json({ error: 'Request not found' });
   }
 
   const isRunner =

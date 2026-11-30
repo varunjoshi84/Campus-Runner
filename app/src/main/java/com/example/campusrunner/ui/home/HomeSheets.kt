@@ -223,6 +223,8 @@ fun NotificationsBottomSheet(
 @Composable
 fun StartRunSheet(
     shops: List<CampusShop>,
+    errorMessage: String? = null,
+    isStarting: Boolean = false,
     onDismiss: () -> Unit,
     onStart: (String, Double, Double) -> Unit
 ) {
@@ -250,6 +252,14 @@ fun StartRunSheet(
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
                 )
+                if (!errorMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+                if (isStarting) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 LazyColumn(
                     modifier = Modifier
@@ -263,7 +273,7 @@ fun StartRunSheet(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onStart(shop.name, shop.lat, shop.lng) }
+                                .clickable(enabled = !isStarting) { onStart(shop.name, shop.lat, shop.lng) }
                         ) {
                             Row(
                                 modifier = Modifier

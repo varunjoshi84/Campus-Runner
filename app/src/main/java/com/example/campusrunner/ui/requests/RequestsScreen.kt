@@ -36,6 +36,7 @@ import com.example.campusrunner.data.remote.RealtimeEvent
 import com.example.campusrunner.data.remote.RequestDto
 import com.example.campusrunner.data.remote.SocketManager
 import com.example.campusrunner.data.repository.RequestRepository
+import com.example.campusrunner.ui.components.ErrorBanner
 import com.example.campusrunner.ui.components.StatusChip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,7 +74,7 @@ class RequestsViewModel(
                     is RealtimeEvent.RequestTaken,
                     is RealtimeEvent.RequestCancelled,
                     is RealtimeEvent.OrderStatusUpdated,
-                    is RealtimeEvent.Reconnected -> refresh()
+                    is RealtimeEvent.Reconnected -> refresh(silent = true)
                     else -> {}
                 }
             }
@@ -84,10 +85,9 @@ class RequestsViewModel(
         _errorMessage.value = null
     }
 
-    fun refresh() {
+    fun refresh(silent: Boolean = false) {
         viewModelScope.launch {
-            _isLoading.value = true
-            _errorMessage.value = null
+            if (!silent) _isLoading.value = true
             _incomingRequests.value = requestRepository.getIncomingRequests()
             _myRequests.value = requestRepository.getMyRequests()
             _isLoading.value = false
@@ -97,52 +97,50 @@ class RequestsViewModel(
     fun acceptRequest(id: String) {
         viewModelScope.launch {
             val res = requestRepository.acceptRequest(id)
-            if (res.isSuccess) {
-                refresh()
-            } else {
+            if (res.isFailure) {
                 _errorMessage.value = res.exceptionOrNull()?.message ?: "Could not accept request"
-                refresh()
             }
+            refresh(silent = true)
         }
     }
 
     fun rejectRequest(id: String) {
         viewModelScope.launch {
-            requestRepository.rejectRequest(id)
-            refresh()
+            val res = requestRepository.rejectRequest(id)
+            if (res.isFailure) {
+                _errorMessage.value = res.exceptionOrNull()?.message ?: "Could not reject request"
+            }
+            refresh(silent = true)
         }
     }
 
     fun updateStatus(id: String, status: String, actualCost: Int? = null) {
         viewModelScope.launch {
             val res = requestRepository.updateStatus(id, status, actualCost)
-            if (res.isSuccess) {
-                refresh()
-            } else {
+            if (res.isFailure) {
                 _errorMessage.value = res.exceptionOrNull()?.message ?: "Failed to update status"
             }
+            refresh(silent = true)
         }
     }
 
     fun submitPayment(id: String, method: String, ref: String?) {
         viewModelScope.launch {
             val res = requestRepository.submitPayment(id, method, ref)
-            if (res.isSuccess) {
-                refresh()
-            } else {
+            if (res.isFailure) {
                 _errorMessage.value = res.exceptionOrNull()?.message ?: "Payment submission failed"
             }
+            refresh(silent = true)
         }
     }
 
     fun confirmPayment(id: String) {
         viewModelScope.launch {
             val res = requestRepository.confirmPayment(id)
-            if (res.isSuccess) {
-                refresh()
-            } else {
+            if (res.isFailure) {
                 _errorMessage.value = res.exceptionOrNull()?.message ?: "Payment confirmation failed"
             }
+            refresh(silent = true)
         }
     }
 
@@ -240,22 +238,11 @@ fun RequestsScreen(
             }
 
             if (!errorMessage.isNullOrBlank()) {
-                Surface(
-                    color = Color(0xFFFEE2E2),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(errorMessage!!, color = Color(0xFFB91C1C), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { viewModel.clearError() }, modifier = Modifier.size(20.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = Color(0xFFB91C1C))
-                        }
-                    }
-                }
+                ErrorBanner(
+                    message = errorMessage!!,
+                    onDismiss = viewModel::clearError,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
             }
 
             // Tab Switcher
@@ -352,6 +339,7 @@ fun RequestsScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(filteredRequests, key = { it.id }) { req ->
@@ -401,10 +389,11 @@ fun RequestCard(
     var showCostDialog by remember { mutableStateOf(false) }
     var actualCostInput by remember { mutableStateOf((req.estimatedCost.takeIf { it > 0 } ?: 0).toString()) }
 
-    Card(
+        Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onOpenDetails() }
@@ -534,9 +523,9 @@ fun RequestCard(
                             onClick = { showCostDialog = true },
                             modifier = Modifier.fillMaxWidth().height(40.dp),
                             shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D28D9))
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                         ) {
-                            Text("Mark Items Purchased", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Mark Items Purchased", color = MaterialTheme.colorScheme.onSecondary, fontWeight = FontWeight.Bold)
                         }
                     }
                     "PURCHASED", "BOUGHT" -> {
@@ -554,9 +543,9 @@ fun RequestCard(
                             onClick = { onUpdateStatus("DELIVERED", null) },
                             modifier = Modifier.fillMaxWidth().height(40.dp),
                             shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
                         ) {
-                            Text("Confirm Delivered", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Confirm Delivered", color = MaterialTheme.colorScheme.onTertiary, fontWeight = FontWeight.Bold)
                         }
                     }
                     "DELIVERED" -> {
@@ -565,15 +554,15 @@ fun RequestCard(
                                 onClick = onConfirmPayment,
                                 modifier = Modifier.fillMaxWidth().height(40.dp),
                                 shape = RoundedCornerShape(20.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
                             ) {
-                                Text("Confirm Payment Received", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Confirm Payment Received", color = MaterialTheme.colorScheme.onTertiary, fontWeight = FontWeight.Bold)
                             }
                         } else {
                             Text(
                                 text = "Delivered · Payment: ${req.paymentStatus}",
                                 fontSize = 12.sp,
-                                color = Color(0xFF10B981),
+                                color = MaterialTheme.colorScheme.tertiary,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -593,7 +582,7 @@ fun RequestCard(
                     )
                     if (req.status.uppercase() in listOf("OPEN", "ACCEPTED")) {
                         TextButton(onClick = { onUpdateStatus("CANCELLED", null) }) {
-                            Text("Cancel", color = Color(0xFFDC2626), fontSize = 12.sp)
+                            Text("Cancel", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                         }
                     }
                 }
@@ -674,6 +663,15 @@ fun OrderTrackingSheet(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+            if (req.status.uppercase() in listOf("CANCELLED", "EXPIRED")) {
+                Text(
+                    text = if (req.status.uppercase() == "EXPIRED") "This order expired before it was completed." else "This order was cancelled.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             Text("${req.storeName ?: "Campus Shop"} · ${req.item}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!req.deliveryLocation.isNullOrBlank()) {
                 Text("Delivery: ${req.deliveryLocation}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -755,6 +753,7 @@ fun OrderTrackingSheet(
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = { onSubmitPayment(paymentMethod, paymentRef.ifBlank { null }) },
+                    enabled = paymentMethod != "UPI" || paymentRef.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
@@ -768,9 +767,9 @@ fun OrderTrackingSheet(
                 Button(
                     onClick = onConfirmPayment,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
                 ) {
-                    Text("Confirm Payment Received", color = Color.White)
+                    Text("Confirm Payment Received", color = MaterialTheme.colorScheme.onTertiary)
                 }
             }
 
@@ -790,7 +789,7 @@ fun OrderTrackingSheet(
                     onCancel()
                     onDismiss()
                 }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cancel Order", color = Color(0xFFDC2626))
+                    Text("Cancel Order", color = MaterialTheme.colorScheme.error)
                 }
             }
 

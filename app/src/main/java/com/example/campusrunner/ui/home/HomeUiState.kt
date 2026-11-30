@@ -28,6 +28,7 @@ data class HomeUiState(
     val notifications: List<NotificationDto> = emptyList(),
     val actionError: String? = null,
     val isSubmittingRequest: Boolean = false,
+    val isStartingRun: Boolean = false,
     val showStartRunSheet: Boolean = false,
     val showNotificationsSheet: Boolean = false,
     val inspectedShop: CampusShop? = null,
