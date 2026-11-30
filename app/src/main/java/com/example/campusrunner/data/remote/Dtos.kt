@@ -1,7 +1,6 @@
 package com.example.campusrunner.data.remote
 
 data class GoogleLoginRequest(val idToken: String)
-data class DevLoginRequest(val name: String?, val email: String)
 data class SignupRequest(val name: String, val email: String, val password: String, val phone: String? = null)
 data class CustomLoginRequest(val email: String, val password: String)
 
@@ -9,8 +8,7 @@ data class UserDto(
     val id: String,
     val name: String,
     val email: String,
-    val phone: String?,
-    val avatarUrl: String? = null
+    val phone: String?
 )
 
 data class AuthResponse(
@@ -125,10 +123,6 @@ data class PaymentActionRequest(
     val confirmPayment: Boolean = false
 )
 
-data class UpdatePhoneRequest(
-    val phone: String
-)
-
 data class UpdateProfileRequest(
     val name: String? = null,
     val phone: String? = null
@@ -147,4 +141,13 @@ data class NotificationDto(
 data class NotificationsResponse(
     val unreadCount: Int = 0,
     val notifications: List<NotificationDto> = emptyList()
+)
+
+data class ChatMessageDto(
+    val id: String = "",
+    val requestId: String = "",
+    val senderId: String = "",
+    val senderName: String = "",
+    val text: String = "",
+    val timestamp: Long = System.currentTimeMillis()
 )

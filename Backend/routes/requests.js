@@ -498,6 +498,7 @@ router.post('/:id/accept', auth, async (req, res) => {
   });
 
   emitToAvailableRunners('request_taken', { requestId: result.updated.id });
+  emitToAll('order_status_updated', { requestId: result.updated.id, status: 'ACCEPTED' });
   res.json(runnerPayload);
 });
 
@@ -525,6 +526,7 @@ router.patch('/:id', auth, async (req, res) => {
       payload: customerPayload,
     });
     emitToAvailableRunners('request_taken', { requestId: result.updated.id });
+    emitToAll('order_status_updated', { requestId: result.updated.id, status: 'ACCEPTED' });
     return res.json(runnerPayload);
   }
 

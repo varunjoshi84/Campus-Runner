@@ -51,9 +51,6 @@ class FakeApiService : ApiService {
     override suspend fun googleLogin(request: GoogleLoginRequest): Response<AuthResponse> =
         Response.success(AuthResponse("token_g", UserDto("u1", "Google User", "g@x.com", null)))
 
-    override suspend fun devLogin(request: DevLoginRequest): Response<AuthResponse> =
-        Response.success(AuthResponse("token_d", UserDto("u1", request.name ?: "Dev", request.email, null)))
-
     // ---- User ----
 
     override suspend fun getProfile(): Response<UserDto> =
@@ -61,9 +58,6 @@ class FakeApiService : ApiService {
 
     override suspend fun updateProfile(request: UpdateProfileRequest): Response<UserDto> =
         Response.success(UserDto("u1", request.name ?: "User", "u@x.com", request.phone))
-
-    override suspend fun updatePhone(request: UpdatePhoneRequest): Response<Unit> =
-        Response.success(Unit)
 
     // ---- Stores ----
 
@@ -137,13 +131,6 @@ class FakeApiService : ApiService {
     override suspend fun getMyRequests(): Response<List<RequestDto>> =
         Response.success(myRequestsToReturn)
 
-    override suspend fun getRequestById(id: String): Response<RequestDto> {
-        val req = myRequestsToReturn.find { it.id == id }
-            ?: incomingRequestsToReturn.find { it.id == id }
-        return if (req != null) Response.success(req)
-        else Response.error(404, "{}".toResponseBody("application/json".toMediaType()))
-    }
-
     override suspend fun acceptRequest(id: String): Response<RequestDto> {
         val req = incomingRequestsToReturn.find { it.id == id }
             ?: return Response.error(404, "{}".toResponseBody("application/json".toMediaType()))
@@ -173,8 +160,6 @@ class FakeApiService : ApiService {
 
     override suspend fun getNotifications(): Response<NotificationsResponse> =
         Response.success(NotificationsResponse(notifications = emptyList(), unreadCount = 0))
-
-    override suspend fun markNotificationRead(id: String): Response<Unit> = Response.success(Unit)
 
     override suspend fun markAllNotificationsRead(): Response<Unit> = Response.success(Unit)
 }
@@ -213,7 +198,7 @@ class ViewModelUnitTest {
         authRepository = AuthRepository(fakeApi, tokenStore)
         val database = AppDatabase()
         runRepository = RunRepository(fakeApi, database, tokenStore)
-        requestRepository = RequestRepository(fakeApi, database)
+        requestRepository = RequestRepository(fakeApi)
         storeRepository = StoreRepository(fakeApi)
         notificationRepository = NotificationRepository(fakeApi)
     }

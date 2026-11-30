@@ -31,6 +31,7 @@ data class HomeUiState(
     val isStartingRun: Boolean = false,
     val showStartRunSheet: Boolean = false,
     val showNotificationsSheet: Boolean = false,
+    val showLiveRunnersSheet: Boolean = false,
     val inspectedShop: CampusShop? = null,
     val inspectedRun: RunDto? = null,
     val selectedShopForRequest: CampusShop? = null,

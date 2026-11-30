@@ -52,7 +52,7 @@ class AppContainer(context: Context) {
 
     val authRepository = AuthRepository(apiService, tokenStore)
     val runRepository = RunRepository(apiService, database, tokenStore)
-    val requestRepository = RequestRepository(apiService, database)
+    val requestRepository = RequestRepository(apiService)
     val storeRepository = StoreRepository(apiService)
     val notificationRepository = NotificationRepository(apiService)
     val locationClient = LocationClient(appContext)

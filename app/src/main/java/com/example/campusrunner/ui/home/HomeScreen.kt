@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,8 +33,9 @@ import com.example.campusrunner.data.repository.RunRepository
 import com.example.campusrunner.data.repository.StoreRepository
 import com.example.campusrunner.location.LocationProvider
 import com.example.campusrunner.location.RunnerLocationService
-import com.example.campusrunner.ui.components.ErrorBanner
+import com.example.campusrunner.ui.components.*
 import com.example.campusrunner.ui.requests.RequestDetailScreen
+import com.example.campusrunner.ui.theme.*
 
 @Composable
 fun HomeScreen(
@@ -49,6 +49,7 @@ fun HomeScreen(
     onOrderCreated: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val viewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.Factory(
             runRepository,
@@ -57,11 +58,11 @@ fun HomeScreen(
             notificationRepository,
             locationClient,
             tokenStore,
-            socketManager
+            socketManager,
+            context.applicationContext
         )
     )
     val state by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -111,13 +112,17 @@ fun HomeScreen(
         return
     }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .neoDotBackground()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             HomeHeader(
                 firstName = state.firstName,
@@ -125,8 +130,10 @@ fun HomeScreen(
                 hasRealLocation = state.hasRealLocation,
                 showMapView = state.showMapView,
                 unreadCount = state.unreadNotifications,
+                activeRunnersCount = state.filteredRuns.size,
                 onToggleMapView = { viewModel.toggleMapView() },
-                onOpenNotifications = { viewModel.setShowNotificationsSheet(true) }
+                onOpenNotifications = { viewModel.setShowNotificationsSheet(true) },
+                onOpenLiveRunners = { viewModel.setShowLiveRunnersSheet(true) }
             )
 
             if (!state.actionError.isNullOrBlank() && state.selectedShopForRequest == null && state.selectedRunForRequest == null) {
@@ -156,7 +163,7 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             HomeSearchAndCategories(
                 searchQuery = state.searchQuery,
@@ -166,52 +173,7 @@ fun HomeScreen(
                 onCategorySelected = viewModel::onCategorySelected
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            RunnerModeCard(
-                myRun = state.myRun,
-                onGoOnline = {
-                    if (!locationClient.hasLocationPermission()) {
-                        permissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
-                            )
-                        )
-                    } else {
-                        viewModel.setShowStartRunSheet(true)
-                    }
-                },
-                onGoOffline = { runId ->
-                    viewModel.endRun(runId) {
-                        RunnerLocationService.stop(context)
-                    }
-                }
-            )
-
             Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${state.filteredShops.size} Shops · ${state.filteredRuns.size} Active Runners",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = if (state.showMapView) "List View" else "Map View",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { viewModel.toggleMapView() }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
 
             when {
                 state.isLoading && state.shops.isEmpty() -> {
@@ -221,7 +183,7 @@ fun HomeScreen(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        CircularProgressIndicator(color = NeoDarkNavy)
                     }
                 }
                 state.showMapView -> {

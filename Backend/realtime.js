@@ -37,6 +37,33 @@ function initSocket(httpServer) {
         socket.leave('runners:available');
       }
     });
+
+    // Real-time Chat event handling
+    socket.on('chat:join', (requestId) => {
+      if (requestId) {
+        socket.join(`request:${requestId}`);
+      }
+    });
+
+    socket.on('chat:send', (data) => {
+      const { requestId, recipientId, text, senderName } = data || {};
+      if (!text) return;
+      const msg = {
+        id: 'msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+        requestId: String(requestId || ''),
+        senderId: socket.uid,
+        senderName: senderName || 'Campus Runner User',
+        text: String(text).trim(),
+        timestamp: Date.now()
+      };
+      if (recipientId) {
+        io.to(`user:${recipientId}`).emit('chat:message', msg);
+      }
+      if (requestId) {
+        io.to(`request:${requestId}`).emit('chat:message', msg);
+      }
+      io.to(`user:${socket.uid}`).emit('chat:message', msg);
+    });
   });
 
   return io;

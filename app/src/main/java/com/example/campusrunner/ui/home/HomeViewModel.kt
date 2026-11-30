@@ -1,5 +1,6 @@
 package com.example.campusrunner.ui.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -16,6 +17,7 @@ import com.example.campusrunner.data.repository.RunRepository
 import com.example.campusrunner.data.repository.StoreRepository
 import com.example.campusrunner.location.LocationProvider
 import com.example.campusrunner.location.LocationResult
+import com.example.campusrunner.notification.NotificationHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,8 +33,11 @@ class HomeViewModel(
     private val notificationRepository: NotificationRepository,
     private val locationClient: LocationProvider,
     private val tokenStore: TokenStore,
-    private val socketManager: SocketManager? = null
+    private val socketManager: SocketManager? = null,
+    private val appContext: Context? = null
 ) : ViewModel() {
+
+    private var lastNotifiedId: String? = null
 
     private val _uiState = MutableStateFlow(
         HomeUiState(
@@ -57,13 +62,14 @@ class HomeViewModel(
         }
     }
 
-    fun refreshRunsAndNotifications() {
+    private fun refreshRunsAndNotifications() {
         viewModelScope.launch {
             val lat = _uiState.value.currentLat
             val lng = _uiState.value.currentLng
             val runs = runRepository.getNearbyRuns(lat, lng)
             val myRun = runRepository.getMyActiveRun()
             val notifResp = notificationRepository.getNotifications()
+            checkAndPostPushNotification(notifResp.notifications)
             _uiState.update { current ->
                 current.copy(
                     runs = runs,
@@ -133,6 +139,7 @@ class HomeViewModel(
             val shops = storeRepository.getStores(lat, lng)
             val myRun = runRepository.getMyActiveRun()
             val notifResp = notificationRepository.getNotifications()
+            checkAndPostPushNotification(notifResp.notifications)
 
             _uiState.update { current ->
                 current.copy(
@@ -192,6 +199,10 @@ class HomeViewModel(
 
     fun setShowNotificationsSheet(show: Boolean) {
         _uiState.update { it.copy(showNotificationsSheet = show) }
+    }
+
+    fun setShowLiveRunnersSheet(show: Boolean) {
+        _uiState.update { it.copy(showLiveRunnersSheet = show) }
     }
 
     fun inspectShop(shop: CampusShop?) {
@@ -343,6 +354,19 @@ class HomeViewModel(
         }
     }
 
+    private fun checkAndPostPushNotification(notifications: List<com.example.campusrunner.data.remote.NotificationDto>) {
+        val latestUnread = notifications.firstOrNull { !it.isRead }
+        if (latestUnread != null && latestUnread.id != lastNotifiedId && appContext != null) {
+            lastNotifiedId = latestUnread.id
+            NotificationHelper.showPushNotification(
+                appContext,
+                tokenStore,
+                latestUnread.title,
+                latestUnread.body
+            )
+        }
+    }
+
     private data class LocationSnapshot(
         val lat: Double,
         val lng: Double,
@@ -359,7 +383,8 @@ class HomeViewModel(
         private val notificationRepository: NotificationRepository,
         private val locationClient: LocationProvider,
         private val tokenStore: TokenStore,
-        private val socketManager: SocketManager
+        private val socketManager: SocketManager,
+        private val appContext: Context? = null
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
@@ -371,7 +396,8 @@ class HomeViewModel(
                     notificationRepository,
                     locationClient,
                     tokenStore,
-                    socketManager
+                    socketManager,
+                    appContext
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")

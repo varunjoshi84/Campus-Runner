@@ -1,6 +1,8 @@
 package com.example.campusrunner.ui.auth
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,10 +12,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -21,8 +19,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +44,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusrunner.BuildConfig
 import com.example.campusrunner.data.repository.AuthRepository
-import com.example.campusrunner.ui.components.ErrorBanner
+import com.example.campusrunner.ui.components.*
+import com.example.campusrunner.ui.theme.*
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -155,99 +158,110 @@ fun LoginScreen(
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .neoDotBackground()
+    ) {
+        // Upper Header Block (Matching Image 2)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(310.dp)
+                .background(NeoYellow)
+                .drawBehind {
+                    drawLine(
+                        color = NeoBorder,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 3.dp.toPx()
+                    )
+                }
+        ) {
+            // Dotted route line background graphic
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val path = Path().apply {
+                    moveTo(0f, size.height * 0.85f)
+                    cubicTo(
+                        size.width * 0.35f, size.height * 0.7f,
+                        size.width * 0.45f, size.height * 0.95f,
+                        size.width * 0.85f, size.height * 0.3f
+                    )
+                }
+                drawPath(
+                    path = path,
+                    color = NeoDarkNavy,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 4.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 10.dp.toPx()), 0f)
+                    )
+                )
+
+                // Blue Node Circle
+                val blueNodeCenter = Offset(size.width * 0.32f, size.height * 0.79f)
+                drawCircle(color = NeoDarkNavy, radius = 15.dp.toPx(), center = blueNodeCenter)
+                drawCircle(color = NeoBlue, radius = 11.dp.toPx(), center = blueNodeCenter)
+
+                // Red Target Circle
+                val redNodeCenter = Offset(size.width * 0.85f, size.height * 0.3f)
+                drawCircle(color = Color(0xFFFF5232), radius = 16.dp.toPx(), center = redNodeCenter)
+                drawCircle(color = NeoDarkNavy, radius = 16.dp.toPx(), center = redNodeCenter, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+                drawCircle(color = NeoDarkNavy, radius = 5.dp.toPx(), center = redNodeCenter)
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Tilted Banner Top Right (Image 2)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    NeoStamp(text = "STUDENTS HELPING STUDENTS", rotationDegrees = -6f)
+                }
+
+                // Stacked Title: campus runner (Image 2)
+                Column {
+                    Text(
+                        text = "campus",
+                        fontSize = 54.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NeoDarkNavy,
+                        lineHeight = 48.sp,
+                        letterSpacing = (-1.5).sp
+                    )
+                    Text(
+                        text = "runner",
+                        fontSize = 54.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NeoDarkNavy,
+                        lineHeight = 48.sp,
+                        letterSpacing = (-1.5).sp
+                    )
+                }
+            }
+        }
+
+        // Lower Form Block (Matching Image 2)
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 24.dp)
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Branding Header
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "🏃", fontSize = 42.sp)
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             Text(
-                text = "Campus Runner",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
+                text = if (isSignUpTab) "Join the campus network!" else "Too busy to shop? Hop in.",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = NeoDarkNavy,
+                letterSpacing = (-0.5).sp
             )
 
-            Text(
-                text = if (isSignUpTab) "Create your student account" else "Welcome back! Sign in to continue",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
-            )
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Auth Tab Switcher (Sign In vs Sign Up)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (!isSignUpTab) MaterialTheme.colorScheme.surface else Color.Transparent)
-                        .clickable {
-                            isSignUpTab = false
-                            viewModel.setErrorMessage(null)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Sign In",
-                        fontWeight = if (!isSignUpTab) FontWeight.Bold else FontWeight.Medium,
-                        color = if (!isSignUpTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (isSignUpTab) MaterialTheme.colorScheme.surface else Color.Transparent)
-                        .clickable {
-                            isSignUpTab = true
-                            viewModel.setErrorMessage(null)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Sign Up",
-                        fontWeight = if (isSignUpTab) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSignUpTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Error Banner
             if (errorMessage != null) {
                 ErrorBanner(
                     message = errorMessage!!,
@@ -256,93 +270,85 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Input Fields
             if (isSignUpTab) {
-                // Name Field
+                Text("Full Name", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Full Name") },
                     placeholder = { Text("e.g. Varun Joshi") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface
+                        focusedBorderColor = NeoBorder,
+                        unfocusedBorderColor = NeoBorder,
+                        focusedContainerColor = NeoWhite,
+                        unfocusedContainerColor = NeoWhite
                     )
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Email Field
+            Text("College email", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
+            Spacer(modifier = Modifier.height(4.dp))
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("Campus Email") },
-                placeholder = { Text("student@lpu.in") },
-                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                placeholder = { Text("varun@campus.edu") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    focusedLabelColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface
+                    focusedBorderColor = NeoBorder,
+                    unfocusedBorderColor = NeoBorder,
+                    focusedContainerColor = NeoWhite,
+                    unfocusedContainerColor = NeoWhite
                 )
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             if (isSignUpTab) {
-                // Phone Field (Optional for call/delivery coordination)
+                Text("Phone (Optional)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("Phone Number (Optional)") },
-                    placeholder = { Text("9876543210") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    placeholder = { Text("+91 98765 43210") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface
+                        focusedBorderColor = NeoBorder,
+                        unfocusedBorderColor = NeoBorder,
+                        focusedContainerColor = NeoWhite,
+                        unfocusedContainerColor = NeoWhite
                     )
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Password Field
+            Text("Password", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
+            Spacer(modifier = Modifier.height(4.dp))
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Password") },
-                placeholder = { Text("Min. 6 characters") },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                placeholder = { Text("••••••••••") },
                 trailingIcon = {
                     IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                         Icon(
                             imageVector = if (isPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                             contentDescription = if (isPasswordVisible) "Hide password" else "Show password",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = NeoDarkNavy
                         )
                     }
                 },
@@ -360,18 +366,17 @@ fun LoginScreen(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    focusedLabelColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface
+                    focusedBorderColor = NeoBorder,
+                    unfocusedBorderColor = NeoBorder,
+                    focusedContainerColor = NeoWhite,
+                    unfocusedContainerColor = NeoWhite
                 )
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Primary Submit Button
-            Button(
+            // Log in Button (Image 2 - Solid Blue with hard shadow)
+            NeoButton(
                 onClick = {
                     focusManager.clearFocus()
                     if (isSignUpTab) {
@@ -380,47 +385,27 @@ fun LoginScreen(
                         viewModel.customLogin(email, password, onLoggedIn)
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(26.dp),
-                enabled = !isLoading
+                containerColor = NeoBlue,
+                contentColor = Color.White,
+                enabled = !isLoading,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
                 } else {
                     Text(
-                        text = if (isSignUpTab) "Create Account ➔" else "Sign In ➔",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = if (isSignUpTab) "Create account" else "Log in",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = Color.White
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // OR Divider
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "OR CONTINUE WITH",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
-                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Continue with Google Button
-            Button(
+            // Continue with Google Button (Image 2 - White with hard shadow)
+            NeoButton(
                 onClick = {
                     coroutineScope.launch {
                         try {
@@ -448,27 +433,43 @@ fun LoginScreen(
                         }
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                shape = RoundedCornerShape(26.dp),
-                enabled = !isLoading
+                containerColor = NeoWhite,
+                contentColor = NeoDarkNavy,
+                enabled = !isLoading,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(text = "🌐", fontSize = 18.sp)
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Continue with Google",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                Text(
+                    text = "Continue with Google",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = NeoDarkNavy
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Bottom Switch Link (Image 2)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isSignUpTab) "Already have an account? " else "New here? ",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = NeoDarkNavy
+                )
+                Text(
+                    text = if (isSignUpTab) "Log in" else "Create an account",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = NeoBlue,
+                    modifier = Modifier.clickable {
+                        isSignUpTab = !isSignUpTab
+                        viewModel.setErrorMessage(null)
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))

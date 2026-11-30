@@ -1,12 +1,20 @@
 package com.example.campusrunner.ui.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -16,11 +24,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
@@ -29,21 +39,24 @@ import com.example.campusrunner.BuildConfig
 import com.example.campusrunner.data.ThemeMode
 import com.example.campusrunner.data.remote.SessionEvents
 import com.example.campusrunner.location.RunnerLocationService
+import com.example.campusrunner.notification.NotificationHelper
 import com.example.campusrunner.ui.auth.LoginScreen
+import com.example.campusrunner.ui.components.*
 import com.example.campusrunner.ui.home.HomeScreen
 import com.example.campusrunner.ui.onboarding.OnboardingScreen
 import com.example.campusrunner.ui.requests.RequestsScreen
 import com.example.campusrunner.ui.runs.RunsScreen
 import com.example.campusrunner.ui.splash.SplashScreen
+import com.example.campusrunner.ui.theme.*
 import kotlinx.coroutines.launch
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Splash : Screen("splash", "Splash", Icons.Default.Home)
     object Onboarding : Screen("onboarding", "Onboarding", Icons.Default.Home)
     object Login : Screen("login", "Login", Icons.Default.Person)
-    object Home : Screen("home", "Home", Icons.Default.Home)
-    object Requests : Screen("requests", "Orders", Icons.Default.ReceiptLong)
-    object Runs : Screen("runs", "Runs", Icons.Default.DirectionsRun)
+    object Home : Screen("home", "Shops", Icons.Default.Storefront)
+    object Requests : Screen("requests", "Orders", Icons.Default.Bookmark)
+    object Runs : Screen("runs", "Runner", Icons.Default.Bolt)
     object Profile : Screen("profile", "Profile", Icons.Default.Person)
 }
 
@@ -66,7 +79,7 @@ fun NavGraph(container: AppContainer, modifier: Modifier = Modifier) {
         SessionEvents.sessionExpired.collect {
             RunnerLocationService.stop(container.appContext)
             navController.navigate(Screen.Login.route) {
-                popUpTo(0) { inclusive = true }
+                popUpTo(navController.graph.id) { inclusive = true }
             }
         }
     }
@@ -85,34 +98,69 @@ fun NavGraph(container: AppContainer, modifier: Modifier = Modifier) {
             val showBottomNav = currentRoute in bottomNavItems.map { it.route }
 
             if (showBottomNav) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
+                // Floating Neo-Brutalist Bottom Navigation Bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    bottomNavItems.forEach { screen ->
-                        NavigationBarItem(
-                            icon = { Icon(screen.icon, contentDescription = screen.title) },
-                            label = { Text(screen.title, fontSize = 11.sp) },
-                            selected = currentRoute == screen.route,
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                            ),
-                            onClick = {
-                                if (currentRoute != screen.route) {
-                                    navController.navigate(screen.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        color = NeoDarkNavy,
+                        contentColor = Color.White,
+                        border = BorderStroke(2.5.dp, NeoBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            bottomNavItems.forEach { screen ->
+                                val selected = currentRoute == screen.route
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(if (selected) NeoYellow else Color.Transparent)
+                                        .clickable {
+                                            if (currentRoute != screen.route) {
+                                                navController.navigate(screen.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            }
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = screen.icon,
+                                            contentDescription = screen.title,
+                                            tint = if (selected) NeoDarkNavy else Color.White,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = screen.title,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) NeoDarkNavy else Color.White
+                                        )
                                     }
                                 }
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -179,6 +227,7 @@ fun NavGraph(container: AppContainer, modifier: Modifier = Modifier) {
             composable(Screen.Requests.route) {
                 RequestsScreen(
                     requestRepository = container.requestRepository,
+                    tokenStore = container.tokenStore,
                     socketManager = container.socketManager
                 )
             }
@@ -205,7 +254,7 @@ fun NavGraph(container: AppContainer, modifier: Modifier = Modifier) {
                         RunnerLocationService.stop(container.appContext)
                         container.socketManager.disconnect()
                         navController.navigate(Screen.Login.route) {
-                            popUpTo(0) { inclusive = true }
+                            popUpTo(navController.graph.id) { inclusive = true }
                         }
                     }
                 )
@@ -213,8 +262,6 @@ fun NavGraph(container: AppContainer, modifier: Modifier = Modifier) {
         }
     }
 }
-
-data class ProfileMenuItem(val title: String, val icon: ImageVector)
 
 @Composable
 fun ProfileScreen(
@@ -226,257 +273,455 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    var userName by remember { mutableStateOf(container.tokenStore.userName ?: "Campus Student") }
+    var userName by remember { mutableStateOf(container.tokenStore.userName ?: "Student") }
     var userEmail by remember { mutableStateOf(container.tokenStore.userEmail ?: "") }
     var userPhone by remember { mutableStateOf(container.tokenStore.userPhone ?: "") }
     val currentTheme by container.tokenStore.themeMode.collectAsState()
 
+    var orderHistoryCount by remember { mutableIntStateOf(0) }
+    var deliveryHistoryCount by remember { mutableIntStateOf(0) }
+
+    var notificationsEnabled by remember { mutableStateOf(container.tokenStore.notificationsEnabled) }
     var showEditDialog by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf(userName) }
     var editPhone by remember { mutableStateOf(userPhone) }
     var editError by remember { mutableStateOf<String?>(null) }
 
-    var showSettingsDialog by remember { mutableStateOf(false) }
-    var showSavedStoresDialog by remember { mutableStateOf(false) }
-    var showHelpDialog by remember { mutableStateOf(false) }
-
     LaunchedEffect(Unit) {
         container.authRepository.getProfile().onSuccess { u ->
             userName = u.name
             userEmail = u.email
-            userPhone = u.phone ?: ""
+            if (!u.phone.isNullOrBlank()) userPhone = u.phone
         }
+
+        // Fetch dynamic counts
+        val myRequests = container.requestRepository.getMyRequests()
+        orderHistoryCount = myRequests.size
+
+        val runHistory = container.runRepository.getRunHistory().getOrNull()
+        deliveryHistoryCount = runHistory?.completedDeliveries ?: 0
     }
 
-    val menuItems = listOf(
-        ProfileMenuItem("My Runs", Icons.Default.DirectionsRun),
-        ProfileMenuItem("My Requests", Icons.Default.ReceiptLong),
-        ProfileMenuItem("Saved Shops", Icons.Default.Bookmark),
-        ProfileMenuItem("Settings", Icons.Default.Settings),
-        ProfileMenuItem("Help & Support", Icons.AutoMirrored.Filled.Help)
-    )
-
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .neoDotBackground()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.Start
         ) {
+            // Header Avatar & Name Row (matching Image 1)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Profile", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
-                IconButton(onClick = {
-                    editName = userName
-                    editPhone = userPhone
-                    editError = null
-                    showEditDialog = true
-                }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit Profile", tint = MaterialTheme.colorScheme.onBackground)
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(NeoYellow)
+                            .border(3.dp, NeoDarkNavy, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = userName.trim().firstOrNull()?.uppercase() ?: "S",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 32.sp,
+                            color = NeoDarkNavy
+                        )
+                    }
+                    // Red/Orange online dot
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .align(Alignment.BottomEnd)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFF5232))
+                            .border(2.5.dp, NeoDarkNavy, CircleShape)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column {
+                    Text(
+                        text = userName,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NeoDarkNavy,
+                        letterSpacing = (-0.5).sp
+                    )
+                    if (userEmail.isNotBlank()) {
+                        Text(
+                            text = userEmail.uppercase(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeoDarkNavy.copy(alpha = 0.7f),
+                            letterSpacing = 0.5.sp
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth()
+            // Role Badges Row: [CUSTOMER] [RUNNER]
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NeoPill(text = "Customer", containerColor = NeoGreen, contentColor = NeoDarkNavy)
+                NeoPill(text = "Runner", containerColor = NeoPurple, contentColor = NeoDarkNavy)
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // History Stat Cards (Image 1 - Dynamic numbers)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 22.dp, horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                // ORDER HISTORY Card
+                NeoCard(
+                    containerColor = NeoGreen,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = userName.trim().firstOrNull()?.uppercase() ?: "S",
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            text = "ORDER HISTORY",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 30.sp
+                            color = NeoDarkNavy,
+                            letterSpacing = 0.5.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "$orderHistoryCount",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = NeoDarkNavy
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(userName, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    if (userEmail.isNotBlank()) {
-                        Text(userEmail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
-                    }
-                    if (userPhone.isNotBlank()) {
-                        Text(userPhone, fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                }
+
+                // DELIVERY HISTORY Card
+                NeoCard(
+                    containerColor = NeoPurple,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = "DELIVERY HISTORY",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeoDarkNavy,
+                            letterSpacing = 0.5.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "$deliveryHistoryCount",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = NeoDarkNavy
+                        )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(menuItems) { item ->
-                    Card(
+            // Account Details Card (Image 1)
+            NeoCard(containerColor = NeoWhite) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "ACCOUNT",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeoDarkNavy.copy(alpha = 0.7f),
+                            letterSpacing = 0.5.sp
+                        )
+                        Surface(
+                            modifier = Modifier.clickable {
+                                editName = userName
+                                editPhone = userPhone
+                                editError = null
+                                showEditDialog = true
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = NeoWhite,
+                            border = BorderStroke(2.dp, NeoDarkNavy)
+                        ) {
+                            Text(
+                                text = "Edit",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NeoDarkNavy,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("NAME", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NeoDarkNavy.copy(alpha = 0.6f))
+                    Text(userName.ifBlank { "Not provided" }, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("PHONE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NeoDarkNavy.copy(alpha = 0.6f))
+                    Text(userPhone.ifBlank { "Not provided" }, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Theme Selector Card (Image 1)
+            NeoCard(containerColor = NeoWhite) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "THEME",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeoDarkNavy.copy(alpha = 0.7f),
+                        letterSpacing = 0.5.sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                when (item.title) {
-                                    "My Requests" -> navController.navigate(Screen.Requests.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                    "My Runs" -> navController.navigate(Screen.Runs.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                    "Saved Shops" -> showSavedStoresDialog = true
-                                    "Settings" -> showSettingsDialog = true
-                                    "Help & Support" -> showHelpDialog = true
-                                }
-                            }
+                        color = NeoWhite,
+                        border = BorderStroke(2.dp, NeoDarkNavy)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(item.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Text(item.title, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                            listOf(
+                                ThemeMode.LIGHT to "Light",
+                                ThemeMode.DARK to "Dark",
+                                ThemeMode.SYSTEM to "System"
+                            ).forEach { (mode, label) ->
+                                val isSelected = currentTheme == mode
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (isSelected) NeoDarkNavy else Color.Transparent)
+                                        .clickable { container.tokenStore.setThemeMode(mode) }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp,
+                                        color = if (isSelected) Color.White else NeoDarkNavy
+                                    )
+                                }
                             }
-                            Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Button(
+            // Push Notifications Toggle Card (Image 1 - Persisted & Active)
+            val notifPermLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    NotificationHelper.showPushNotification(
+                        context,
+                        container.tokenStore,
+                        "Push Notifications Enabled 🏃",
+                        "You will now receive real-time order status and runner updates."
+                    )
+                }
+            }
+
+            NeoCard(containerColor = NeoWhite) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Push notifications",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NeoDarkNavy
+                    )
+                    Switch(
+                        checked = notificationsEnabled,
+                        onCheckedChange = { checked ->
+                            notificationsEnabled = checked
+                            container.tokenStore.notificationsEnabled = checked
+                            if (checked) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    NotificationHelper.showPushNotification(
+                                        context,
+                                        container.tokenStore,
+                                        "Push Notifications Enabled 🏃",
+                                        "You will now receive real-time order status and runner updates."
+                                    )
+                                }
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = NeoDarkNavy,
+                            checkedTrackColor = NeoGreen,
+                            uncheckedThumbColor = NeoDarkNavy,
+                            uncheckedTrackColor = Color(0xFFE5DDCB),
+                            checkedBorderColor = NeoDarkNavy,
+                            uncheckedBorderColor = NeoDarkNavy
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Log out Button (Matching Image 1 Original)
+            NeoCard(
+                containerColor = NeoWhite,
                 onClick = {
                     scope.launch {
-                        container.runRepository.goOffline()
+                        try {
+                            container.runRepository.goOffline()
+                        } catch (_: Exception) {}
                         RunnerLocationService.stop(context)
                         container.authRepository.logout()
                         onLoggedOut()
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                }
             ) {
-                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Sign Out", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Log out",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFDC2626)
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
     if (showEditDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text("Edit Profile") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Full Name") }, singleLine = true)
-                    OutlinedTextField(value = editPhone, onValueChange = { editPhone = it }, label = { Text("Phone Number") }, singleLine = true)
-                    if (editError != null) {
-                        Text(editError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        NeoDialog(onDismissRequest = { showEditDialog = false }) {
+            Text(
+                text = "Edit Account Info",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = NeoDarkNavy
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text("FULL NAME", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NeoDarkNavy.copy(alpha = 0.7f))
+            Spacer(modifier = Modifier.height(4.dp))
+            OutlinedTextField(
+                value = editName,
+                onValueChange = { editName = it },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = NeoDarkNavy,
+                    unfocusedTextColor = NeoDarkNavy,
+                    focusedBorderColor = NeoBorder,
+                    unfocusedBorderColor = NeoBorder,
+                    focusedContainerColor = NeoWhite,
+                    unfocusedContainerColor = NeoWhite
+                )
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text("PHONE NUMBER", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NeoDarkNavy.copy(alpha = 0.7f))
+            Spacer(modifier = Modifier.height(4.dp))
+            OutlinedTextField(
+                value = editPhone,
+                onValueChange = { editPhone = it },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = NeoDarkNavy,
+                    unfocusedTextColor = NeoDarkNavy,
+                    focusedBorderColor = NeoBorder,
+                    unfocusedBorderColor = NeoBorder,
+                    focusedContainerColor = NeoWhite,
+                    unfocusedContainerColor = NeoWhite
+                )
+            )
+
+            if (editError != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(editError!!, color = Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { showEditDialog = false },
+                    shape = RoundedCornerShape(50),
+                    color = NeoWhite,
+                    border = BorderStroke(2.dp, NeoDarkNavy)
+                ) {
+                    Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    scope.launch {
-                        val res = container.authRepository.updateProfile(editName.trim(), editPhone.trim())
-                        if (res.isSuccess) {
-                            val u = res.getOrNull()!!
-                            userName = u.name
-                            userPhone = u.phone ?: ""
-                            showEditDialog = false
-                        } else {
-                            editError = res.exceptionOrNull()?.message ?: "Update failed"
+
+                NeoButton(
+                    onClick = {
+                        scope.launch {
+                            val res = container.authRepository.updateProfile(editName.trim(), editPhone.trim())
+                            if (res.isSuccess) {
+                                val u = res.getOrNull()!!
+                                userName = u.name
+                                userPhone = u.phone ?: ""
+                                showEditDialog = false
+                            } else {
+                                editError = res.exceptionOrNull()?.message ?: "Update failed"
+                            }
                         }
-                    }
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text("Cancel") } }
-        )
-    }
-
-    if (showSettingsDialog) {
-        AlertDialog(
-            onDismissRequest = { showSettingsDialog = false },
-            title = { Text("Settings & Theme") },
-            text = {
-                Column {
-                    Text("Appearance", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    listOf(
-                        ThemeMode.SYSTEM to "System Default",
-                        ThemeMode.LIGHT to "Light Mode",
-                        ThemeMode.DARK to "Dark Mode"
-                    ).forEach { (mode, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { container.tokenStore.setThemeMode(mode) }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = currentTheme == mode, onClick = { container.tokenStore.setThemeMode(mode) })
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(label)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("API: ${BuildConfig.API_BASE_URL}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                    containerColor = NeoYellow,
+                    contentColor = NeoDarkNavy,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Save", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
                 }
-            },
-            confirmButton = { Button(onClick = { showSettingsDialog = false }) { Text("Done") } }
-        )
-    }
-
-    if (showSavedStoresDialog) {
-        val saved = container.tokenStore.savedStoreNames.toList().sorted()
-        AlertDialog(
-            onDismissRequest = { showSavedStoresDialog = false },
-            title = { Text("Saved Shops") },
-            text = {
-                if (saved.isEmpty()) {
-                    Text("Tap the bookmark icon on any shop on the Home screen to save it here.")
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        saved.forEach { Text("• $it") }
-                    }
-                }
-            },
-            confirmButton = { Button(onClick = { showSavedStoresDialog = false }) { Text("Close") } }
-        )
-    }
-
-    if (showHelpDialog) {
-        AlertDialog(
-            onDismissRequest = { showHelpDialog = false },
-            title = { Text("Help & Support") },
-            text = {
-                Text("Need help with an order or runner verification? Contact support@campusrunner.app.")
-            },
-            confirmButton = { Button(onClick = { showHelpDialog = false }) { Text("OK") } }
-        )
+            }
+        }
     }
 }

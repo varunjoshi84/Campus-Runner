@@ -1,5 +1,8 @@
 package com.example.campusrunner.ui.runs
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,9 +35,9 @@ import com.example.campusrunner.data.repository.RequestRepository
 import com.example.campusrunner.data.repository.RunRepository
 import com.example.campusrunner.location.LocationProvider
 import com.example.campusrunner.location.RunnerLocationService
-import com.example.campusrunner.ui.components.ErrorBanner
-import com.example.campusrunner.ui.components.StatusChip
+import com.example.campusrunner.ui.components.*
 import com.example.campusrunner.ui.home.StartRunSheet
+import com.example.campusrunner.ui.theme.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -184,24 +190,73 @@ fun RunsScreen(
     var showShopPicker by remember { mutableStateOf(false) }
 
     val availableTasks = tasks.filter { it.status == "OPEN" }
-    val activeDeliveries = tasks.filter { it.status in listOf("ACCEPTED", "SHOPPING", "PURCHASED", "BOUGHT", "ON_THE_WAY") }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .neoDotBackground()
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Top Dark Navy Live Header (Matching Image 5)
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Runner Dashboard", fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                    IconButton(onClick = { vm.refresh() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.primary)
+                NeoCard(containerColor = NeoDarkNavy) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "RUNNER MODE",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NeoGreen,
+                                letterSpacing = 0.5.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (activeRun != null) "You’re live." else "Offline.",
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = NeoYellow,
+                                letterSpacing = (-0.5).sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = activeRun?.let { "SHARING LOCATION · OFF ANYTIME" } ?: "TOGGLE ON TO RECEIVE BOUNTIES",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White.copy(alpha = 0.8f),
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+
+                        Switch(
+                            checked = activeRun != null,
+                            enabled = !isToggling,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    showShopPicker = true
+                                } else {
+                                    vm.goOffline { RunnerLocationService.stop(context) }
+                                }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = NeoDarkNavy,
+                                checkedTrackColor = NeoGreen,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFF4A4460),
+                                checkedBorderColor = NeoDarkNavy,
+                                uncheckedBorderColor = Color.White
+                            )
+                        )
                     }
                 }
             }
@@ -212,161 +267,61 @@ fun RunsScreen(
                 }
             }
 
-            // Availability Switch Card
+            // Section Header: Bounties near you (Matching Image 5)
             item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (activeRun != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Bounties near you",
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NeoDarkNavy,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Text(
+                        text = "${availableTasks.size} OPEN",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeoDarkNavy.copy(alpha = 0.7f),
+                        letterSpacing = 0.5.sp
+                    )
+                }
+            }
+
+            // Bounty Cards List
+            if (availableTasks.isEmpty() && !isLoading) {
+                item {
+                    NeoCard(containerColor = NeoWhite) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = if (activeRun != null) "Runner Mode: ON" else "Runner Mode: OFF",
+                                text = "No open bounties nearby right now.",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                                color = NeoDarkNavy.copy(alpha = 0.6f)
                             )
-                            Text(
-                                text = activeRun?.let { "Online at ${it.storeName}" } ?: "Toggle ON to receive nearby requests",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = activeRun != null,
-                            enabled = !isToggling,
-                            onCheckedChange = { checked ->
-                                if (checked) {
-                                    showShopPicker = true
-                                } else {
-                                    vm.goOffline { RunnerLocationService.stop(context) }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Stats Row
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text("Completed", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${history.completedDeliveries}", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text("Total Earnings", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("₹${history.totalEarnings}", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.tertiary)
-                        }
-                    }
-                }
-            }
-
-            // Active Deliveries
-            if (activeDeliveries.isNotEmpty()) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Active Deliveries (${activeDeliveries.size})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        TextButton(onClick = onOpenTasks) { Text("Manage") }
-                    }
-                }
-                items(activeDeliveries) { req ->
-                    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(req.item, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text("${req.storeName ?: "Shop"} -> ${req.deliveryLocation ?: "Campus"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            StatusChip(status = req.status)
-                        }
-                    }
-                }
-            }
-
-            // Available Requests
-            item {
-                Text("Available Requests (${availableTasks.size})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-            if (isLoading && tasks.isEmpty()) {
-                item {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            } else if (availableTasks.isEmpty()) {
-                item {
-                    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.DirectionsRun, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("No open requests nearby right now", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             } else {
                 items(availableTasks) { req ->
-                    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(req.storeName ?: "Campus Shop", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text("+₹${req.tip}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text(req.item, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (!req.deliveryLocation.isNullOrBlank()) {
-                                Text("Deliver to: ${req.deliveryLocation}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { vm.rejectTask(req.id) }, modifier = Modifier.weight(1f)) {
-                                    Text("Reject")
-                                }
-                                Button(
-                                    onClick = { vm.acceptTask(req.id) },
-                                    modifier = Modifier.weight(1.3f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                                ) {
-                                    Text("Accept", color = MaterialTheme.colorScheme.onPrimary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Past Runs History
-            item {
-                Text("Run History (${history.runs.size})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-            items(history.runs.take(10)) { run ->
-                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(run.storeName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text(run.expiresAt.take(16).replace("T", " "), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(
-                            if (run.isAvailable) "Active" else "Ended",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (run.isAvailable) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    val tipColor = if (req.tip >= 40) NeoPurple else Color(0xFFFF7052)
+                    val itemCount = if (req.items.isNotEmpty()) req.items.size else 1
+                    BountyCardItem(
+                        title = req.storeName ?: "Campus Shop",
+                        subtitle = "$itemCount ITEMS · ${req.deliveryLocation?.uppercase() ?: "CAMPUS"}",
+                        tip = req.tip,
+                        tipColor = tipColor,
+                        onPass = { vm.rejectTask(req.id) },
+                        onTake = { vm.acceptTask(req.id) }
+                    )
                 }
             }
         }
@@ -390,5 +345,125 @@ fun RunsScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun BountyCardItem(
+    title: String,
+    subtitle: String,
+    tip: Int,
+    tipColor: Color,
+    onPass: () -> Unit,
+    onTake: () -> Unit
+) {
+    // Matching Image 5 Bounty Card design with left tip column
+    NeoCard(containerColor = NeoWhite) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left split tip block (Image 5)
+            Box(
+                modifier = Modifier
+                    .width(90.dp)
+                    .fillMaxHeight()
+                    .background(tipColor)
+                    .drawBehind {
+                        drawLine(
+                            color = NeoDarkNavy,
+                            start = Offset(size.width, 0f),
+                            end = Offset(size.width, size.height),
+                            strokeWidth = 2.5.dp.toPx()
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(vertical = 22.dp)
+                ) {
+                    Text(
+                        text = "TIP",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeoDarkNavy,
+                        letterSpacing = 0.5.sp
+                    )
+                    Text(
+                        text = "₹$tip",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NeoDarkNavy
+                    )
+                }
+            }
+
+            // Right details & buttons block (Image 5)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(14.dp)
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = NeoDarkNavy
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle.uppercase(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NeoDarkNavy.copy(alpha = 0.7f),
+                    letterSpacing = 0.5.sp
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Pass Pill Button (Image 5)
+                    Surface(
+                        modifier = Modifier
+                            .clickable(onClick = onPass),
+                        shape = RoundedCornerShape(50),
+                        color = NeoWhite,
+                        border = BorderStroke(2.dp, NeoDarkNavy)
+                    ) {
+                        Text(
+                            text = "Pass",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = NeoDarkNavy,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+
+                    // Take it Pill Button (Image 5 - Yellow)
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClick = onTake),
+                        shape = RoundedCornerShape(50),
+                        color = NeoYellow,
+                        border = BorderStroke(2.dp, NeoDarkNavy)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Take it",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = NeoDarkNavy
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -24,9 +24,9 @@ open class TokenStore(context: Context? = null) {
     private var memUserName: String? = null
     private var memUserEmail: String? = null
     private var memUserPhone: String? = null
-    private var memUserAvatarUrl: String? = null
     private var memRunnerRunId: String? = null
     private var memSavedStores: Set<String> = emptySet()
+    private var memNotificationsEnabled: Boolean = true
 
     private val _themeMode = MutableStateFlow(
         ThemeMode.fromString(prefs?.getString("theme_mode", ThemeMode.SYSTEM.name))
@@ -68,13 +68,6 @@ open class TokenStore(context: Context? = null) {
             memUserPhone = value
         }
 
-    open var userAvatarUrl: String?
-        get() = prefs?.getString("user_avatar_url", null) ?: memUserAvatarUrl
-        set(value) {
-            prefs?.edit()?.putString("user_avatar_url", value)?.apply()
-            memUserAvatarUrl = value
-        }
-
     open var runnerRunId: String?
         get() = prefs?.getString("runner_run_id", null) ?: memRunnerRunId
         set(value) {
@@ -87,6 +80,13 @@ open class TokenStore(context: Context? = null) {
         set(value) {
             prefs?.edit()?.putStringSet("saved_stores", value)?.apply()
             memSavedStores = value
+        }
+
+    open var notificationsEnabled: Boolean
+        get() = prefs?.getBoolean("push_notifications_enabled", true) ?: memNotificationsEnabled
+        set(value) {
+            prefs?.edit()?.putBoolean("push_notifications_enabled", value)?.apply()
+            memNotificationsEnabled = value
         }
 
     open fun toggleSavedStore(storeName: String): Set<String> {
@@ -106,18 +106,17 @@ open class TokenStore(context: Context? = null) {
     open fun clearSession() {
         val currentTheme = _themeMode.value.name
         val currentSaved = savedStoreNames.toSet()
+        val currentNotifs = notificationsEnabled
         prefs?.edit()?.clear()
             ?.putString("theme_mode", currentTheme)
             ?.putStringSet("saved_stores", currentSaved)
+            ?.putBoolean("push_notifications_enabled", currentNotifs)
             ?.apply()
         memToken = null
         memUserId = null
         memUserName = null
         memUserEmail = null
         memUserPhone = null
-        memUserAvatarUrl = null
         memRunnerRunId = null
     }
-
-    open fun clear() = clearSession()
 }

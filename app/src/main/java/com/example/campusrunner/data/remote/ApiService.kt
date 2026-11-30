@@ -18,17 +18,11 @@ interface ApiService {
     @POST("auth/google")
     suspend fun googleLogin(@Body request: GoogleLoginRequest): Response<AuthResponse>
 
-    @POST("auth/dev")
-    suspend fun devLogin(@Body request: DevLoginRequest): Response<AuthResponse>
-
     @GET("users/me")
     suspend fun getProfile(): Response<UserDto>
 
     @PATCH("users/me")
     suspend fun updateProfile(@Body request: UpdateProfileRequest): Response<UserDto>
-
-    @PATCH("users/me")
-    suspend fun updatePhone(@Body request: UpdatePhoneRequest): Response<Unit>
 
     @GET("stores")
     suspend fun getStores(
@@ -75,9 +69,6 @@ interface ApiService {
     @GET("requests/mine")
     suspend fun getMyRequests(): Response<List<RequestDto>>
 
-    @GET("requests/{id}")
-    suspend fun getRequestById(@Path("id") id: String): Response<RequestDto>
-
     @POST("requests/{id}/accept")
     suspend fun acceptRequest(@Path("id") id: String): Response<RequestDto>
 
@@ -98,9 +89,6 @@ interface ApiService {
 
     @GET("notifications")
     suspend fun getNotifications(): Response<NotificationsResponse>
-
-    @PATCH("notifications/{id}/read")
-    suspend fun markNotificationRead(@Path("id") id: String): Response<Unit>
 
     @POST("notifications/read-all")
     suspend fun markAllNotificationsRead(): Response<Unit>

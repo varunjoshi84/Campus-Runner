@@ -3,20 +3,20 @@ const auth = require('../middleware/auth');
 const { sequelize, Run, Request, User, Op } = require('../models');
 const { emitToAll } = require('../realtime');
 
-const STALE_LOCATION_MS = 15 * 60 * 1000; // 15 minutes
+const STALE_LOCATION_MS = 30 * 60 * 1000; // 30 minutes active window
 
-// GET /runs?lat=..&lng=..&search=..&radiusKm=..
+// GET /runs?lat=..&lng=..&search=..
 router.get('/', auth, async (req, res) => {
-  const lat = parseFloat(req.query.lat);
-  const lng = parseFloat(req.query.lng);
+  let lat = parseFloat(req.query.lat);
+  let lng = parseFloat(req.query.lng);
   const search = (req.query.search || '').trim();
-  const radiusKm = Math.min(Math.max(parseFloat(req.query.radiusKm) || 5.0, 0.2), 25.0);
 
+  // Fallback to central LPU Campus coordinates if location is missing
   if (isNaN(lat) || isNaN(lng)) {
-    return res.status(400).json({ error: 'lat/lng required' });
+    lat = 31.2554;
+    lng = 75.7049;
   }
 
-  const radiusMeters = radiusKm * 1000;
   const now = new Date();
   const staleCutoff = new Date(now.getTime() - STALE_LOCATION_MS);
 
@@ -43,18 +43,12 @@ router.get('/', auth, async (req, res) => {
        AND r.is_available = true
        AND r.expires_at > (:now::timestamptz AT TIME ZONE 'UTC')
        AND r.last_seen_at >= (:staleCutoff::timestamptz AT TIME ZONE 'UTC')
-       AND ST_DWithin(
-         COALESCE(r.location, ST_SetSRID(ST_MakePoint(r.lng, r.lat), 4326)::geography),
-         ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography,
-         :radiusMeters
-       )
        ${search ? 'AND r.store_name ILIKE :search' : ''}
      ORDER BY "distanceMeters" ASC, r.last_seen_at DESC`,
     {
       replacements: {
         lat,
         lng,
-        radiusMeters,
         now: now.toISOString(),
         staleCutoff: staleCutoff.toISOString(),
         search: `%${search}%`,
@@ -123,9 +117,8 @@ router.get('/history', auth, async (req, res) => {
 // POST /runs  { storeName?, lat, lng } -> Enable Runner Mode / "I'm at the store"
 router.post('/', auth, async (req, res) => {
   const { storeName, lat, lng } = req.body;
-  if (typeof lat !== 'number' || typeof lng !== 'number') {
-    return res.status(400).json({ error: 'lat, lng required' });
-  }
+  const reqLat = typeof lat === 'number' ? lat : 31.2554;
+  const reqLng = typeof lng === 'number' ? lng : 75.7049;
 
   const resolvedStore = (storeName && String(storeName).trim()) || 'Campus Runner';
 
@@ -135,12 +128,12 @@ router.post('/', auth, async (req, res) => {
   );
 
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + 60 * 60 * 1000); // 60 min active window, refreshed by heartbeat
+  const expiresAt = new Date(now.getTime() + 120 * 60 * 1000); // 120 min active window
   const run = await Run.create({
     runnerId: req.uid,
     storeName: resolvedStore,
-    lat,
-    lng,
+    lat: reqLat,
+    lng: reqLng,
     active: true,
     isAvailable: true,
     lastSeenAt: now,
@@ -171,13 +164,12 @@ router.post('/', auth, async (req, res) => {
 // PATCH /runs/:id/location { lat, lng, storeName? } -> Heartbeat & live coordinate update
 router.patch('/:id/location', auth, async (req, res) => {
   const { lat, lng, storeName } = req.body;
-  if (typeof lat !== 'number' || typeof lng !== 'number') {
-    return res.status(400).json({ error: 'lat, lng required' });
-  }
+  const reqLat = typeof lat === 'number' ? lat : 31.2554;
+  const reqLng = typeof lng === 'number' ? lng : 75.7049;
 
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
-  const updates = { lat, lng, lastSeenAt: now, expiresAt, isAvailable: true };
+  const expiresAt = new Date(now.getTime() + 120 * 60 * 1000);
+  const updates = { lat: reqLat, lng: reqLng, lastSeenAt: now, expiresAt, isAvailable: true };
   if (storeName && String(storeName).trim()) {
     updates.storeName = String(storeName).trim();
   }
@@ -186,7 +178,17 @@ router.patch('/:id/location', auth, async (req, res) => {
     where: { id: req.params.id, runnerId: req.uid, active: true },
   });
 
-  if (!affected) return res.sendStatus(404);
+  if (affected) {
+    emitToAll('runner_availability', {
+      runnerId: req.uid,
+      runId: req.params.id,
+      available: true,
+      lat: reqLat,
+      lng: reqLng,
+      storeName: updates.storeName,
+    });
+  }
+
   res.json({ ok: true, lastSeenAt: now, expiresAt });
 });
 

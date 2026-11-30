@@ -11,18 +11,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val DarkColorScheme = darkColorScheme(
-    primary = BrandTerracotta,
-    onPrimary = Color.White,
+    primary = NeoYellow,
+    onPrimary = NeoDarkNavy,
     primaryContainer = TerracottaContainerDark,
     onPrimaryContainer = TerracottaOnContainerDark,
-    secondary = Color(0xFF9EC9E0),
-    onSecondary = Color(0xFF00344A),
-    secondaryContainer = Color(0xFF243140),
-    onSecondaryContainer = OnBackgroundDark,
-    tertiary = AccentEmeraldDark,
-    onTertiary = Color(0xFF003824),
+    secondary = NeoBlue,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFF28243A),
+    onSecondaryContainer = Color.White,
+    tertiary = NeoGreen,
+    onTertiary = NeoDarkNavy,
     error = ErrorDark,
-    onError = Color(0xFF690005),
+    onError = Color.White,
     errorContainer = ErrorContainerDark,
     onErrorContainer = OnErrorContainerDark,
     background = BackgroundDark,
@@ -32,38 +32,38 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = SurfaceVariantDark,
     onSurfaceVariant = OnSurfaceVariantDark,
     outline = OutlineDark,
-    outlineVariant = Color(0xFF323844)
+    outlineVariant = Color(0xFF4A4460)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = BrandTerracotta,
+    primary = NeoBlue,
     onPrimary = Color.White,
-    primaryContainer = TerracottaContainerLight,
-    onPrimaryContainer = TerracottaOnContainerLight,
-    secondary = BrandNavy,
+    primaryContainer = NeoGreen,
+    onPrimaryContainer = NeoDarkNavy,
+    secondary = NeoDarkNavy,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE7EEF2),
-    onSecondaryContainer = BrandNavy,
-    tertiary = AccentEmerald,
-    onTertiary = Color.White,
+    secondaryContainer = NeoPurple,
+    onSecondaryContainer = NeoDarkNavy,
+    tertiary = NeoGreen,
+    onTertiary = NeoDarkNavy,
     error = ErrorLight,
     onError = Color.White,
     errorContainer = ErrorContainerLight,
     onErrorContainer = OnErrorContainerLight,
-    background = BackgroundLight,
-    onBackground = OnBackgroundLight,
-    surface = SurfaceLight,
-    onSurface = OnBackgroundLight,
+    background = NeoBackground,
+    onBackground = NeoDarkNavy,
+    surface = NeoWhite,
+    onSurface = NeoDarkNavy,
     surfaceVariant = SurfaceVariantLight,
     onSurfaceVariant = OnSurfaceVariantLight,
-    outline = OutlineLight,
-    outlineVariant = Color(0xFFE7E0D8)
+    outline = NeoBorder,
+    outlineVariant = Color(0xFFD9D2C2)
 )
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )

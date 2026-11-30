@@ -2,6 +2,7 @@ package com.example.campusrunner.ui.requests
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,9 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,15 +28,16 @@ import com.example.campusrunner.data.CampusShop
 import com.example.campusrunner.data.remote.BuyForMeItemDto
 import com.example.campusrunner.data.remote.CreateRequestRequest
 import com.example.campusrunner.data.remote.RunDto
+import com.example.campusrunner.ui.components.*
+import com.example.campusrunner.ui.theme.*
 
 private data class DraftProduct(
     val id: Long,
     val name: String = "",
-    val quantity: String = "1",
-    val estimatedPrice: String = ""
+    val quantity: Int = 1,
+    val estimatedPrice: Int = 0
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RequestDetailScreen(
     shop: CampusShop? = null,
@@ -49,16 +49,21 @@ fun RequestDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val storeName = shop?.name ?: run?.storeName ?: "Campus Shop"
-    val storeCategory = shop?.category ?: "Active Runner"
 
-    var products by remember { mutableStateOf(listOf(DraftProduct(id = 1L))) }
+    // Removed hardcoded "Notebook A4" and "Bread" - start with 1 clean item
+    var products by remember {
+        mutableStateOf(
+            listOf(
+                DraftProduct(id = 1L, name = "", quantity = 1, estimatedPrice = 0)
+            )
+        )
+    }
     var nextId by remember { mutableLongStateOf(2L) }
 
-    val tipPresets = listOf(10, 20, 30, 50)
-    var selectedTip by remember { mutableIntStateOf(20) }
-    var isCustomTip by remember { mutableStateOf(false) }
-    var customTipText by remember { mutableStateOf("") }
+    val tipPresets = listOf(20, 30, 50)
+    var selectedTip by remember { mutableIntStateOf(30) }
 
+    // Removed hardcoded delivery location/instructions - start clean
     var deliveryLocation by remember { mutableStateOf("") }
     var deliveryInstructions by remember { mutableStateOf("") }
     var paymentMethod by remember { mutableStateOf("UPI") }
@@ -67,429 +72,406 @@ fun RequestDetailScreen(
     val validItems = products.mapNotNull { p ->
         val name = p.name.trim()
         if (name.isEmpty()) null
-        else {
-            val qty = (p.quantity.toIntOrNull() ?: 1).coerceAtLeast(1)
-            val price = (p.estimatedPrice.toIntOrNull() ?: 0).coerceAtLeast(0)
-            BuyForMeItemDto(name = name, quantity = qty, estimatedPrice = price)
-        }
+        else BuyForMeItemDto(name = name, quantity = p.quantity, estimatedPrice = p.estimatedPrice)
     }
     val estimatedProductCost = validItems.sumOf { it.quantity * it.estimatedPrice }
-    val runnerReward = if (isCustomTip) (customTipText.toIntOrNull() ?: 0).coerceAtLeast(0) else selectedTip
-    val totalPayable = estimatedProductCost + runnerReward
+    val totalPayable = estimatedProductCost + selectedTip
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .neoDotBackground()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+        ) {
             // Top Bar
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Back circular button
+                    Surface(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clickable(onClick = onDismiss),
+                        shape = CircleShape,
+                        color = NeoWhite,
+                        border = BorderStroke(2.5.dp, NeoBorder)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = NeoDarkNavy
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "New run",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NeoDarkNavy
                     )
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-                Column {
-                    Text(
-                        text = "Buy For Me Request",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = storeName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+
+                // Green shop pill badge
+                NeoPill(
+                    text = storeName,
+                    containerColor = NeoGreen,
+                    contentColor = NeoDarkNavy
+                )
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-            ) {
-                // Shop / Runner Header Card
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Storefront,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = storeName,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (run != null) "Runner: ${run.runnerName ?: "Student"} · $storeCategory" else storeCategory,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+            Spacer(modifier = Modifier.height(16.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Products Section
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            // Main White Card Container
+            NeoCard(containerColor = NeoWhite) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // SHOPPING LIST Header
                     Text(
-                        text = "Products to Buy",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground
+                        text = "SHOPPING LIST",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeoDarkNavy.copy(alpha = 0.7f),
+                        letterSpacing = 0.5.sp
                     )
-                    TextButton(
-                        onClick = {
-                            products = products + DraftProduct(id = nextId)
-                            nextId++
-                        }
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Item")
-                    }
-                }
 
-                products.forEachIndexed { index, draft ->
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 10.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Item #${index + 1}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Products List
+                    products.forEach { draft ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Item Name Input with explicit visible dark text
+                            OutlinedTextField(
+                                value = draft.name,
+                                onValueChange = { newName ->
+                                    products = products.map { if (it.id == draft.id) it.copy(name = newName) else it }
+                                },
+                                placeholder = {
+                                    Text(
+                                        "Item name (e.g. Notebook)",
+                                        color = NeoDarkNavy.copy(alpha = 0.4f),
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1.6f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = NeoDarkNavy,
+                                    unfocusedTextColor = NeoDarkNavy,
+                                    focusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    unfocusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    focusedBorderColor = NeoBorder,
+                                    unfocusedBorderColor = NeoDarkNavy.copy(alpha = 0.3f),
+                                    focusedContainerColor = NeoWhite,
+                                    unfocusedContainerColor = NeoWhite
                                 )
-                                if (products.size > 1) {
-                                    IconButton(
-                                        onClick = { products = products.filterNot { it.id == draft.id } },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Remove item",
-                                            tint = Color(0xFFDC2626),
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                            )
+
+                            // Circular Minus / Qty / Plus Buttons
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clickable {
+                                            if (draft.quantity > 1) {
+                                                products = products.map { if (it.id == draft.id) it.copy(quantity = it.quantity - 1) else it }
+                                            } else if (products.size > 1) {
+                                                products = products.filterNot { it.id == draft.id }
+                                            }
+                                        },
+                                    shape = CircleShape,
+                                    color = NeoWhite,
+                                    border = BorderStroke(2.dp, NeoDarkNavy)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(14.dp), tint = NeoDarkNavy)
+                                    }
+                                }
+
+                                Text(
+                                    text = "${draft.quantity}",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    color = NeoDarkNavy,
+                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                )
+
+                                Surface(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clickable {
+                                            products = products.map { if (it.id == draft.id) it.copy(quantity = it.quantity + 1) else it }
+                                        },
+                                    shape = CircleShape,
+                                    color = NeoWhite,
+                                    border = BorderStroke(2.dp, NeoDarkNavy)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = NeoDarkNavy)
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
+
+                            // Price Input field with visible dark text
                             OutlinedTextField(
-                                value = draft.name,
-                                onValueChange = { v ->
-                                    products = products.map { if (it.id == draft.id) it.copy(name = v) else it }
+                                value = if (draft.estimatedPrice > 0) draft.estimatedPrice.toString() else "",
+                                onValueChange = { priceStr ->
+                                    val priceInt = priceStr.filter { it.isDigit() }.toIntOrNull() ?: 0
+                                    products = products.map { if (it.id == draft.id) it.copy(estimatedPrice = priceInt) else it }
                                 },
-                                label = { Text("Product name *") },
-                                placeholder = { Text("e.g. A4 Notebook, Cold Coffee") },
+                                placeholder = { Text("₹ Price", color = NeoDarkNavy.copy(alpha = 0.4f), fontSize = 12.sp) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedTextField(
-                                    value = draft.quantity,
-                                    onValueChange = { v ->
-                                        if (v.all { it.isDigit() }) {
-                                            products = products.map { if (it.id == draft.id) it.copy(quantity = v) else it }
-                                        }
-                                    },
-                                    label = { Text("Qty") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(0.9f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = NeoDarkNavy,
+                                    unfocusedTextColor = NeoDarkNavy,
+                                    focusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    unfocusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    focusedBorderColor = NeoBorder,
+                                    unfocusedBorderColor = NeoDarkNavy.copy(alpha = 0.3f),
+                                    focusedContainerColor = NeoWhite,
+                                    unfocusedContainerColor = NeoWhite
                                 )
-                                OutlinedTextField(
-                                    value = draft.estimatedPrice,
-                                    onValueChange = { v ->
-                                        if (v.all { it.isDigit() }) {
-                                            products = products.map { if (it.id == draft.id) it.copy(estimatedPrice = v) else it }
-                                        }
-                                    },
-                                    label = { Text("Est. price (₹/item)") },
-                                    placeholder = { Text("50") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1.6f)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Runner Reward
-                Text(
-                    text = "Runner Reward (₹)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    tipPresets.forEach { tip ->
-                        val selected = !isCustomTip && selectedTip == tip
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    isCustomTip = false
-                                    selectedTip = tip
-                                }
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "₹$tip",
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isCustomTip) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (isCustomTip) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                        modifier = Modifier
-                            .weight(1.2f)
-                            .clickable { isCustomTip = true }
-                    ) {
-                        Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "Custom",
-                                fontWeight = FontWeight.Medium,
-                                color = if (isCustomTip) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 13.sp
                             )
                         }
                     }
-                }
 
-                if (isCustomTip) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = customTipText,
-                        onValueChange = { if (it.all { c -> c.isDigit() }) customTipText = it },
-                        label = { Text("Custom runner reward (₹)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Delivery Info
-                Text(
-                    text = "Delivery Details",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = deliveryLocation,
-                    onValueChange = { deliveryLocation = it },
-                    label = { Text("Delivery Location *") },
-                    placeholder = { Text("e.g. BH1 Room 304 / Block 34 Gate") },
-                    leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = deliveryInstructions,
-                    onValueChange = { deliveryInstructions = it },
-                    label = { Text("Delivery Instructions (optional)") },
-                    placeholder = { Text("Call when at hostel gate, exact brand notes...") },
-                    minLines = 2,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Payment Method
-                Text(
-                    text = "Payment Method",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("UPI" to "UPI (Manual Verification)", "CASH" to "Cash on Delivery").forEach { (code, label) ->
-                        val selected = paymentMethod == code
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { paymentMethod = code }
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = label,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Transparent Payment Breakdown Card
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = "Estimated Payment Breakdown",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Estimated Product Cost", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("₹$estimatedProductCost", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Runner Reward", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("₹$runnerReward", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Total Payable", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                            Text("₹$totalPayable", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-
-                val shownError = localError ?: errorMessage
-                if (!shownError.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = shownError,
-                        color = Color(0xFFDC2626),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                    // + Add Item Button (Dashed Border)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                products = products + DraftProduct(id = nextId, name = "", quantity = 1, estimatedPrice = 0)
+                                nextId++
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = NeoWhite,
+                        border = BorderStroke(2.dp, NeoDarkNavy)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "+ Add item",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = NeoDarkNavy
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    NeoDottedLine()
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // RUNNER TIP Header & Presets
+                    Text(
+                        text = "RUNNER TIP",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeoDarkNavy.copy(alpha = 0.7f),
+                        letterSpacing = 0.5.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        tipPresets.forEach { tip ->
+                            val isSelected = selectedTip == tip
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { selectedTip = tip },
+                                shape = RoundedCornerShape(50),
+                                color = if (isSelected) NeoYellow else NeoWhite,
+                                border = BorderStroke(2.dp, NeoDarkNavy)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "₹$tip",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 15.sp,
+                                        color = NeoDarkNavy
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    NeoDottedLine()
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Delivery Location Row
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Coral Red Circle Icon
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFF7052))
+                                .border(2.dp, NeoDarkNavy, CircleShape)
+                        )
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = deliveryLocation,
+                                onValueChange = { deliveryLocation = it },
+                                placeholder = {
+                                    Text("Delivery Location (e.g. Block C, Room 214)", color = NeoDarkNavy.copy(alpha = 0.4f), fontSize = 12.sp)
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = NeoDarkNavy,
+                                    unfocusedTextColor = NeoDarkNavy,
+                                    focusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    unfocusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    focusedBorderColor = NeoBorder,
+                                    unfocusedBorderColor = NeoDarkNavy.copy(alpha = 0.3f),
+                                    focusedContainerColor = NeoWhite,
+                                    unfocusedContainerColor = NeoWhite
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            OutlinedTextField(
+                                value = deliveryInstructions,
+                                onValueChange = { deliveryInstructions = it },
+                                placeholder = {
+                                    Text("Instructions (e.g. Call on arrival)", color = NeoDarkNavy.copy(alpha = 0.4f), fontSize = 11.sp)
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = NeoDarkNavy,
+                                    unfocusedTextColor = NeoDarkNavy,
+                                    focusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    unfocusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                                    focusedBorderColor = NeoBorder,
+                                    unfocusedBorderColor = NeoDarkNavy.copy(alpha = 0.3f),
+                                    focusedContainerColor = NeoWhite,
+                                    unfocusedContainerColor = NeoWhite
+                                )
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    NeoDottedLine()
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // TOTAL PAYABLE Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "TOTAL PAYABLE",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeoDarkNavy.copy(alpha = 0.7f),
+                            letterSpacing = 0.5.sp
+                        )
+
+                        Text(
+                            text = "₹$totalPayable",
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = NeoDarkNavy
+                        )
+                    }
+                }
             }
 
-            // Bottom Submit Button
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 4.dp,
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Coral Red Action Button "Post this run →"
+            NeoButton(
+                onClick = {
+                    when {
+                        validItems.isEmpty() -> localError = "Please enter at least one product name"
+                        deliveryLocation.isBlank() -> localError = "Please enter delivery location"
+                        else -> {
+                            localError = null
+                            onSubmit(
+                                CreateRequestRequest(
+                                    runId = run?.id,
+                                    shopName = storeName,
+                                    shopLat = shop?.lat ?: run?.lat,
+                                    shopLng = shop?.lng ?: run?.lng,
+                                    items = validItems,
+                                    item = validItems.joinToString(", ") { "${it.quantity}x ${it.name}" },
+                                    tip = selectedTip,
+                                    estimatedCost = estimatedProductCost,
+                                    deliveryLocation = deliveryLocation.trim(),
+                                    deliveryInstructions = deliveryInstructions.trim().ifBlank { null },
+                                    paymentMethod = paymentMethod
+                                )
+                            )
+                        }
+                    }
+                },
+                containerColor = Color(0xFFFF7052),
+                contentColor = Color.White,
+                enabled = !isSubmitting,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Button(
-                    onClick = {
-                        when {
-                            validItems.isEmpty() -> localError = "Please enter at least one product name"
-                            deliveryLocation.isBlank() -> localError = "Please enter your delivery location"
-                            else -> {
-                                localError = null
-                                onSubmit(
-                                    CreateRequestRequest(
-                                        runId = run?.id,
-                                        shopName = storeName,
-                                        shopLat = shop?.lat ?: run?.lat,
-                                        shopLng = shop?.lng ?: run?.lng,
-                                        items = validItems,
-                                        item = validItems.joinToString(", ") { "${it.quantity}x ${it.name}" },
-                                        tip = runnerReward,
-                                        estimatedCost = estimatedProductCost,
-                                        deliveryLocation = deliveryLocation.trim(),
-                                        deliveryInstructions = deliveryInstructions.trim().ifBlank { null },
-                                        paymentMethod = paymentMethod
-                                    )
-                                )
-                            }
-                        }
-                    },
-                    enabled = !isSubmitting,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .height(52.dp)
-                ) {
-                    if (isSubmitting) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White)
-                    } else {
+                if (isSubmitting) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Submit Request · ₹$totalPayable",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = "Post this run ➔",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = Color.White
                         )
                     }
                 }
             }
+
+            val shownError = localError ?: errorMessage
+            if (!shownError.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = shownError,
+                    color = Color(0xFFDC2626),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

@@ -30,7 +30,6 @@ class AuthRepository(
         tokenStore.userName = body.user.name
         tokenStore.userEmail = body.user.email
         tokenStore.userPhone = body.user.phone
-        tokenStore.userAvatarUrl = body.user.avatarUrl
     }
 
     suspend fun customSignup(name: String, email: String, password: String, phone: String?): Result<UserDto> =
@@ -81,22 +80,6 @@ class AuthRepository(
             }
         }
 
-    suspend fun devLogin(email: String, name: String?): Result<UserDto> =
-        withContext(Dispatchers.IO) {
-            try {
-                val response = apiService.devLogin(DevLoginRequest(name, email))
-                if (response.isSuccessful && response.body() != null) {
-                    val body = response.body()!!
-                    persistAuth(body)
-                    Result.success(body.user)
-                } else {
-                    Result.failure(Exception(parseError(response.errorBody()?.string(), "Dev login failed")))
-                }
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-
     suspend fun getProfile(): Result<UserDto> =
         withContext(Dispatchers.IO) {
             try {
@@ -107,7 +90,6 @@ class AuthRepository(
                     tokenStore.userName = user.name
                     tokenStore.userEmail = user.email
                     tokenStore.userPhone = user.phone
-                    tokenStore.userAvatarUrl = user.avatarUrl
                     Result.success(user)
                 } else {
                     Result.failure(Exception("Failed to fetch profile"))
@@ -134,21 +116,6 @@ class AuthRepository(
             }
         }
 
-    suspend fun updatePhone(phone: String): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            try {
-                val response = apiService.updatePhone(UpdatePhoneRequest(phone))
-                if (response.isSuccessful) {
-                    tokenStore.userPhone = phone
-                    Result.success(Unit)
-                } else {
-                    Result.failure(Exception("Failed to update phone"))
-                }
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-
     fun logout() {
         tokenStore.clearSession()
     }
@@ -160,12 +127,20 @@ class AuthRepository(
 class StoreRepository(private val apiService: ApiService) {
     suspend fun getStores(lat: Double?, lng: Double?, search: String? = null, category: String? = null): List<CampusShop> =
         withContext(Dispatchers.IO) {
+            // Normalize reference location: use campus center if user coordinates are missing or off-campus (> 5km, e.g. emulator)
+            val isNearCampus = lat != null && lng != null &&
+                CampusLocationConfig.distanceMeters(lat, lng, CampusLocationConfig.LPU_LAT, CampusLocationConfig.LPU_LNG) <= 5000
+            val refLat = if (isNearCampus) lat else CampusLocationConfig.LPU_LAT
+            val refLng = if (isNearCampus) lng else CampusLocationConfig.LPU_LNG
+
             try {
-                val response = apiService.getStores(lat, lng, search?.ifBlank { null }, category?.takeIf { it != "All" })
+                val response = apiService.getStores(if (isNearCampus) lat else null, if (isNearCampus) lng else null, search?.ifBlank { null }, category?.takeIf { it != "All" })
                 if (response.isSuccessful && response.body() != null) {
                     val remote = response.body()!!.map { dto ->
                         val shopLat = dto.lat ?: CampusLocationConfig.LPU_LAT
                         val shopLng = dto.lng ?: CampusLocationConfig.LPU_LNG
+                        val computedDist = CampusLocationConfig.distanceMeters(refLat, refLng, shopLat, shopLng)
+                        val dist = if ((dto.distanceMeters ?: 0) > 10000) computedDist else (dto.distanceMeters ?: computedDist)
                         CampusShop(
                             id = dto.id,
                             name = dto.name,
@@ -174,8 +149,7 @@ class StoreRepository(private val apiService: ApiService) {
                             lng = shopLng,
                             placeId = dto.placeId,
                             address = dto.address,
-                            distanceMeters = dto.distanceMeters
-                                ?: if (lat != null && lng != null) CampusLocationConfig.distanceMeters(lat, lng, shopLat, shopLng) else null
+                            distanceMeters = dist
                         )
                     }
                     if (remote.isNotEmpty()) return@withContext deduplicateShops(remote)
@@ -186,9 +160,7 @@ class StoreRepository(private val apiService: ApiService) {
 
             val fallback = CampusShops.list.map { shop ->
                 shop.copy(
-                    distanceMeters = if (lat != null && lng != null) {
-                        CampusLocationConfig.distanceMeters(lat, lng, shop.lat, shop.lng)
-                    } else null
+                    distanceMeters = CampusLocationConfig.distanceMeters(refLat, refLng, shop.lat, shop.lng)
                 )
             }
             deduplicateShops(fallback)
@@ -283,17 +255,6 @@ class RunRepository(
             }
         }
 
-    suspend fun updateLocation(runId: String, lat: Double, lng: Double): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            try {
-                val response = apiService.updateRunLocation(runId, UpdateLocationRequest(lat, lng))
-                if (response.isSuccessful) Result.success(Unit)
-                else Result.failure(Exception("Failed to update location"))
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-
     suspend fun endRun(id: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
@@ -324,18 +285,8 @@ class RunRepository(
 }
 
 class RequestRepository(
-    private val apiService: ApiService,
-    private val database: AppDatabase
+    private val apiService: ApiService
 ) {
-    suspend fun createRequest(runId: String, item: String, tip: Int): Result<RequestDto> =
-        createBuyForMeRequest(
-            CreateRequestRequest(
-                runId = runId,
-                item = item,
-                tip = tip
-            )
-        )
-
     suspend fun createBuyForMeRequest(request: CreateRequestRequest): Result<RequestDto> =
         withContext(Dispatchers.IO) {
             try {
@@ -371,20 +322,6 @@ class RequestRepository(
                 } else emptyList()
             } catch (_: Exception) {
                 emptyList()
-            }
-        }
-
-    suspend fun getRequestById(id: String): Result<RequestDto> =
-        withContext(Dispatchers.IO) {
-            try {
-                val response = apiService.getRequestById(id)
-                if (response.isSuccessful && response.body() != null) {
-                    Result.success(response.body()!!)
-                } else {
-                    Result.failure(Exception(parseError(response.errorBody()?.string(), "Order not found")))
-                }
-            } catch (e: Exception) {
-                Result.failure(e)
             }
         }
 
@@ -472,14 +409,6 @@ class NotificationRepository(private val apiService: ApiService) {
                 } else NotificationsResponse()
             } catch (_: Exception) {
                 NotificationsResponse()
-            }
-        }
-
-    suspend fun markRead(id: String) =
-        withContext(Dispatchers.IO) {
-            try {
-                apiService.markNotificationRead(id)
-            } catch (_: Exception) {
             }
         }
 

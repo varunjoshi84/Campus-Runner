@@ -1,9 +1,13 @@
 package com.example.campusrunner.ui.home
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
@@ -11,14 +15,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.campusrunner.data.CampusLocationConfig
 import com.example.campusrunner.data.CampusShop
 import com.example.campusrunner.data.remote.NotificationDto
 import com.example.campusrunner.data.remote.RunDto
+import com.example.campusrunner.ui.components.*
+import com.example.campusrunner.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -220,6 +228,149 @@ fun NotificationsBottomSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LiveRunnersSheet(
+    runs: List<RunDto>,
+    myRun: RunDto?,
+    onDismiss: () -> Unit,
+    onSelectRunner: (RunDto) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = NeoBackground
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Live Campus Runners",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = NeoDarkNavy
+                )
+                NeoPill(
+                    text = "${runs.size} ACTIVE",
+                    containerColor = if (runs.isNotEmpty()) NeoGreen else NeoYellow,
+                    contentColor = NeoDarkNavy
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (runs.isEmpty()) {
+                NeoCard(containerColor = NeoWhite) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "No active runners on campus right now.",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = NeoDarkNavy
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "At a campus shop? Toggle Runner Mode ON from the Home tab to start receiving request bounties!",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NeoDarkNavy.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(runs) { run ->
+                        val isMyRun = myRun?.id == run.id || myRun?.runnerId == run.runnerId
+                        NeoCard(containerColor = NeoWhite) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = NeoYellow,
+                                        border = BorderStroke(2.dp, NeoDarkNavy),
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = (run.runnerName ?: "RN").take(2).uppercase(),
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 16.sp,
+                                                color = NeoDarkNavy
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = run.runnerName ?: "Campus Runner",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = NeoDarkNavy
+                                        )
+                                        Text(
+                                            text = "At ${run.storeName}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = NeoDarkNavy.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                }
+
+                                if (!isMyRun) {
+                                    Surface(
+                                        modifier = Modifier.clickable { onSelectRunner(run) },
+                                        shape = RoundedCornerShape(50),
+                                        color = NeoGreen,
+                                        border = BorderStroke(2.dp, NeoDarkNavy)
+                                    ) {
+                                        Text(
+                                            text = "Request Item",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = NeoDarkNavy,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                } else {
+                                    NeoPill(text = "You", containerColor = NeoYellow, contentColor = NeoDarkNavy)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
+
 @Composable
 fun StartRunSheet(
     shops: List<CampusShop>,
@@ -233,76 +384,109 @@ fun StartRunSheet(
         it.name.contains(searchQuery, ignoreCase = true) || it.category.contains(searchQuery, ignoreCase = true)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Select Your Current Shop") },
-        text = {
-            Column {
-                Text(
-                    "Choose the campus shop you're at to go online as a runner:",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search shop or block...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    singleLine = true
-                )
-                if (!errorMessage.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                }
-                if (isStarting) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(240.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+    NeoDialog(onDismissRequest = onDismiss) {
+        Text(
+            text = "Select Your Current Shop",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = NeoDarkNavy
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Choose the campus shop you're at to go online as a runner:",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = NeoDarkNavy.copy(alpha = 0.7f)
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Search shop or block...", color = NeoDarkNavy.copy(alpha = 0.4f), fontSize = 13.sp) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = NeoDarkNavy,
+                unfocusedTextColor = NeoDarkNavy,
+                focusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                unfocusedPlaceholderColor = NeoDarkNavy.copy(alpha = 0.4f),
+                focusedBorderColor = NeoBorder,
+                unfocusedBorderColor = NeoBorder,
+                focusedContainerColor = NeoWhite,
+                unfocusedContainerColor = NeoWhite
+            )
+        )
+
+        if (!errorMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(errorMessage, color = Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+
+        if (isStarting) {
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = NeoDarkNavy)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(240.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(filteredStores) { shop ->
+                NeoCard(
+                    containerColor = NeoWhite,
+                    onClick = { if (!isStarting) onStart(shop.name, shop.lat, shop.lng) }
                 ) {
-                    items(filteredStores) { shop ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !isStarting) { onStart(shop.name, shop.lat, shop.lng) }
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(NeoYellow)
+                                .border(1.5.dp, NeoDarkNavy, CircleShape),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(shop.name, fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                                    Text(shop.category, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
+                            Icon(
+                                Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = NeoDarkNavy,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(shop.name, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = NeoDarkNavy)
+                            Text(shop.category, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NeoDarkNavy.copy(alpha = 0.7f))
                         }
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onDismiss),
+            shape = RoundedCornerShape(50),
+            color = NeoWhite,
+            border = BorderStroke(2.dp, NeoDarkNavy)
+        ) {
+            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
             }
         }
-    )
+    }
 }
