@@ -276,7 +276,6 @@ fun ProfileScreen(
     var userName by remember { mutableStateOf(container.tokenStore.userName ?: "Student") }
     var userEmail by remember { mutableStateOf(container.tokenStore.userEmail ?: "") }
     var userPhone by remember { mutableStateOf(container.tokenStore.userPhone ?: "") }
-    val currentTheme by container.tokenStore.themeMode.collectAsState()
 
     var orderHistoryCount by remember { mutableIntStateOf(0) }
     var deliveryHistoryCount by remember { mutableIntStateOf(0) }
@@ -475,60 +474,6 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text("PHONE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NeoDarkNavy.copy(alpha = 0.6f))
                     Text(userPhone.ifBlank { "Not provided" }, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = NeoDarkNavy)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Theme Selector Card (Image 1)
-            NeoCard(containerColor = NeoWhite) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "THEME",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = NeoDarkNavy.copy(alpha = 0.7f),
-                        letterSpacing = 0.5.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = NeoWhite,
-                        border = BorderStroke(2.dp, NeoDarkNavy)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            listOf(
-                                ThemeMode.LIGHT to "Light",
-                                ThemeMode.DARK to "Dark",
-                                ThemeMode.SYSTEM to "System"
-                            ).forEach { (mode, label) ->
-                                val isSelected = currentTheme == mode
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (isSelected) NeoDarkNavy else Color.Transparent)
-                                        .clickable { container.tokenStore.setThemeMode(mode) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 13.sp,
-                                        color = if (isSelected) Color.White else NeoDarkNavy
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
 
