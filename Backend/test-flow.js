@@ -1,5 +1,5 @@
-// Poore backend ka automatic test. Server chalu rakhiye (npm start), phir: node test-flow.js
-// Node 18+ chahiye. Server .env mein DEV_LOGIN=true hona chahiye.
+//  backend automatic test. 
+
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 let passed = 0, failed = 0;
 

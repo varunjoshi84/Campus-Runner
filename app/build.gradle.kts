@@ -16,13 +16,13 @@ fun propOrDefault(key: String, default: String): String =
     (localProps.getProperty(key) ?: project.findProperty(key)?.toString() ?: default).trim()
 
 android {
-    namespace = "com.example.campusrunner"
+    namespace = "com.InfiniteStack.campusrunner"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.campusrunner"
+        applicationId = "com.InfiniteStack.campusrunner"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
