@@ -90,8 +90,8 @@ export function DeleteAccountClient() {
           <p className="text-xs font-bold uppercase tracking-wider text-[#524F5D]">
             Signed in as
           </p>
-          <p className="font-black text-lg text-[#1E1B2E] mt-0.5">{user.name}</p>
-          <p className="text-sm text-[#524F5D]">{user.email}</p>
+          <p className="font-black text-lg text-[#1E1B2E] mt-0.5 break-words">{user.name}</p>
+          <p className="text-sm text-[#524F5D] break-all">{user.email}</p>
         </div>
 
         <div className="space-y-2">
@@ -114,12 +114,12 @@ export function DeleteAccountClient() {
           </p>
         )}
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
             type="button"
             disabled={loading || confirmText.trim().toUpperCase() !== "DELETE"}
             onClick={handleDeleteAccount}
-            className="neo-btn px-5 py-2.5 bg-[#FF7052] text-[#1E1B2E] text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="neo-btn w-full sm:w-auto px-5 py-2.5 bg-[#FF7052] text-[#1E1B2E] text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {loading ? "Deleting..." : "Permanently Delete My Account"}
           </button>
@@ -131,7 +131,7 @@ export function DeleteAccountClient() {
               setConfirmText("");
               setError(null);
             }}
-            className="neo-btn px-4 py-2.5 bg-white text-[#1E1B2E] text-sm cursor-pointer"
+            className="neo-btn w-full sm:w-auto px-4 py-2.5 bg-white text-[#1E1B2E] text-sm cursor-pointer"
           >
             Cancel
           </button>
@@ -186,7 +186,7 @@ export function DeleteAccountClient() {
       <button
         type="submit"
         disabled={loading}
-        className="neo-btn px-5 py-2.5 bg-[#4B43EF] text-white text-sm disabled:opacity-50 cursor-pointer"
+        className="neo-btn w-full sm:w-auto px-5 py-2.5 bg-[#4B43EF] text-white text-sm disabled:opacity-50 cursor-pointer"
       >
         {loading ? "Signing in..." : "Verify & Continue"}
       </button>

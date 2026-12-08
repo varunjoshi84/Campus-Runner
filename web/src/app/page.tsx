@@ -4,7 +4,7 @@ export default function HomePage() {
   return (
     <div className="space-y-8">
       {/* Hero */}
-      <section className="neo-card p-6 sm:p-10 bg-white">
+      <section className="neo-card p-5 sm:p-10 bg-white">
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <span className="neo-badge px-3 py-1 text-xs bg-[#86E3CE] text-[#1E1B2E]">
             LPU Campus Delivery
@@ -14,34 +14,34 @@ export default function HomePage() {
           </span>
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[#1E1B2E] leading-[1.1]">
+        <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-[#1E1B2E] leading-[1.12]">
           Already at the canteen?
           <br />
           <span className="text-[#4B43EF]">Deliver on your way.</span>
         </h1>
 
-        <p className="mt-4 text-base sm:text-lg text-[#524F5D] max-w-2xl leading-relaxed">
+        <p className="mt-4 text-sm sm:text-base lg:text-lg text-[#524F5D] max-w-2xl leading-relaxed">
           Campus Runner connects university students who need essentials from campus shops with
           fellow students already nearby. Post a <strong>Buy For Me</strong> request or switch on{" "}
           <strong>Runner Mode</strong> to earn rewards between classes.
         </p>
 
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-6 flex flex-col sm:flex-row flex-wrap gap-3">
           <a
             href="#play-store"
-            className="neo-btn px-5 py-3 bg-[#4B43EF] text-white text-sm inline-flex items-center gap-2"
+            className="neo-btn w-full sm:w-auto text-center px-5 py-3 bg-[#4B43EF] text-white text-sm inline-flex items-center justify-center gap-2"
           >
             Get it on Google Play (Coming Soon)
           </a>
           <Link
             href="/privacy-policy"
-            className="neo-btn px-5 py-3 bg-[#FFCC33] text-[#1E1B2E] text-sm"
+            className="neo-btn w-full sm:w-auto text-center px-5 py-3 bg-[#FFCC33] text-[#1E1B2E] text-sm"
           >
             Privacy Policy
           </Link>
           <Link
             href="/delete-account"
-            className="neo-btn px-5 py-3 bg-white text-[#1E1B2E] text-sm"
+            className="neo-btn w-full sm:w-auto text-center px-5 py-3 bg-white text-[#1E1B2E] text-sm"
           >
             Account &amp; Data Deletion
           </Link>
