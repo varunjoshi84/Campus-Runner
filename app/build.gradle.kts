@@ -25,8 +25,8 @@ android {
         applicationId = "com.InfiniteStack.campusrunner"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 5
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -45,10 +45,10 @@ android {
         release {
             val prodUrl = propOrDefault("API_BASE_URL_PROD", "https://campus-runner-ne5y.onrender.com/")
             buildConfigField("String", "API_BASE_URL", "\"$prodUrl\"")
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "src/main/keepRules/rules.keep"
+            )
         }
     }
     compileOptions {

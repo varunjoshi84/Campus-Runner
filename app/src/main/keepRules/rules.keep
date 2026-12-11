@@ -1,12 +1,79 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# ============================================================================
+# R8 / ProGuard Keep Rules for Campus Runner
+# ============================================================================
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
+
+# ----------------------------------------------------------------------------
+# 1. App Package, MainActivity, AppContainer, Services, BuildConfig, R & Data
+# ----------------------------------------------------------------------------
+-keep class com.InfiniteStack.campusrunner.** { *; }
+-keepclassmembers class com.InfiniteStack.campusrunner.** { *; }
+
+# ----------------------------------------------------------------------------
+# 2. Retrofit 2 & Gson Serialization
+# ----------------------------------------------------------------------------
+-dontwarn retrofit2.**
+-keep class retrofit2.** { *; }
+-keepclasseswithmembers class * {
+    @retrofit2.http.* <methods>;
+}
+
+-dontwarn com.google.gson.**
+-keep class com.google.gson.** { *; }
+-keep class com.google.gson.reflect.TypeToken { *; }
+
+# ----------------------------------------------------------------------------
+# 3. MapLibre Native Android SDK (JNI Native Code Preservation)
+# ----------------------------------------------------------------------------
+-dontwarn org.maplibre.gl.**
+-keep class org.maplibre.gl.** { *; }
+-keepclassmembers class org.maplibre.gl.** { *; }
+
+# ----------------------------------------------------------------------------
+# 4. Socket.IO Realtime Client
+# ----------------------------------------------------------------------------
+-dontwarn io.socket.**
+-keep class io.socket.** { *; }
+-keepclassmembers class io.socket.** { *; }
+
+-dontwarn org.json.**
+-keep class org.json.** { *; }
+
+# ----------------------------------------------------------------------------
+# 5. Google Play Services, Credentials, & Identity
+# ----------------------------------------------------------------------------
+-dontwarn com.google.android.gms.**
+-keep class com.google.android.gms.** { *; }
+
+-dontwarn androidx.credentials.**
+-keep class androidx.credentials.** { *; }
+
+-dontwarn com.google.android.libraries.identity.googleid.**
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+
+# ----------------------------------------------------------------------------
+# 6. OkHttp 3 & Okio
+# ----------------------------------------------------------------------------
+-dontwarn okhttp3.**
+-keep class okhttp3.** { *; }
+-keepclassmembers class okhttp3.** { *; }
+-dontwarn okhttp3.internal.**
+-keep class okhttp3.internal.** { *; }
+-keepclassmembers class okhttp3.internal.** { *; }
+-dontwarn okio.**
+-keep class okio.** { *; }
+
+# ----------------------------------------------------------------------------
+# 7. Jetpack Compose & Navigation
+# ----------------------------------------------------------------------------
+-dontwarn androidx.compose.**
+-keep class androidx.compose.** { *; }
+
+# ----------------------------------------------------------------------------
+# 8. Kotlin Stdlib & Internals (Prevents IllegalAccessError)
+# ----------------------------------------------------------------------------
+-dontwarn kotlin.**
+-keep class kotlin.** { *; }
+-keep class kotlin.text.** { *; }
+-keep class kotlin.jvm.internal.** { *; }

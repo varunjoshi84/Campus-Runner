@@ -1,9 +1,17 @@
 package com.InfiniteStack.campusrunner.data.remote
 
+import androidx.annotation.Keep
+
+@Keep
 data class GoogleLoginRequest(val idToken: String)
+
+@Keep
 data class SignupRequest(val name: String, val email: String, val password: String, val phone: String? = null)
+
+@Keep
 data class CustomLoginRequest(val email: String, val password: String)
 
+@Keep
 data class UserDto(
     val id: String,
     val name: String,
@@ -11,11 +19,13 @@ data class UserDto(
     val phone: String?
 )
 
+@Keep
 data class AuthResponse(
     val token: String,
     val user: UserDto
 )
 
+@Keep
 data class StoreDto(
     val id: Int,
     val name: String,
@@ -27,6 +37,7 @@ data class StoreDto(
     val distanceMeters: Int? = null
 )
 
+@Keep
 data class RunDto(
     val id: String,
     val runnerId: String?,
@@ -40,30 +51,35 @@ data class RunDto(
     val distanceMeters: Int? = null
 )
 
+@Keep
 data class CreateRunRequest(
     val storeName: String,
     val lat: Double,
     val lng: Double
 )
 
+@Keep
 data class UpdateLocationRequest(
     val lat: Double,
     val lng: Double,
     val storeName: String? = null
 )
 
+@Keep
 data class RunHistoryResponse(
     val completedDeliveries: Int = 0,
     val totalEarnings: Int = 0,
     val runs: List<RunDto> = emptyList()
 )
 
+@Keep
 data class BuyForMeItemDto(
     val name: String,
     val quantity: Int = 1,
     val estimatedPrice: Int = 0
 )
 
+@Keep
 data class RequestDto(
     val id: String,
     val runId: String = "",
@@ -98,6 +114,7 @@ data class RequestDto(
     val distanceMeters: Int? = null
 )
 
+@Keep
 data class CreateRequestRequest(
     val runId: String? = null,
     val shopName: String? = null,
@@ -112,22 +129,26 @@ data class CreateRequestRequest(
     val paymentMethod: String = "UPI"
 )
 
+@Keep
 data class UpdateStatusRequest(
     val status: String,
     val actualCost: Int? = null
 )
 
+@Keep
 data class PaymentActionRequest(
     val paymentMethod: String? = null,
     val paymentRef: String? = null,
     val confirmPayment: Boolean = false
 )
 
+@Keep
 data class UpdateProfileRequest(
     val name: String? = null,
     val phone: String? = null
 )
 
+@Keep
 data class NotificationDto(
     val id: String,
     val title: String,
@@ -138,11 +159,13 @@ data class NotificationDto(
     val createdAt: String
 )
 
+@Keep
 data class NotificationsResponse(
     val unreadCount: Int = 0,
     val notifications: List<NotificationDto> = emptyList()
 )
 
+@Keep
 data class ChatMessageDto(
     val id: String = "",
     val requestId: String = "",

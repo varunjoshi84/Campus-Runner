@@ -1,5 +1,8 @@
 package com.InfiniteStack.campusrunner.data.local
 
+import androidx.annotation.Keep
+
+@Keep
 data class RunEntity(
     val id: String,
     val runnerId: String?,
