@@ -90,6 +90,10 @@ function check(name, condition) {
   check('request on ended run -> 400', (await call('POST', '/requests', b.token, { runId: run.data.id, item: 'Pen', tip: 5 })).status === 400);
   check('ended run not nearby', !(await call('GET', `/runs?lat=${lat}&lng=${lng}`, b.token)).data?.some((r) => r.id === run.data.id));
 
+  // Delete account
+  check('B deletes account -> 200', (await call('DELETE', '/users/me', b.token)).status === 200);
+  check('B token invalid after deletion -> 404', (await call('GET', '/users/me', b.token)).status === 404);
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error('Test crashed (server chalu hai?):', e.message); process.exit(1); });

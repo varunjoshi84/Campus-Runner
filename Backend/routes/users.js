@@ -57,6 +57,7 @@ router.delete('/me', auth, async (req, res) => {
       const user = await User.findByPk(uid, { transaction: t });
       if (!user) return false;
 
+      // 1. Find all run IDs created by this user
       const userRuns = await Run.findAll({
         where: { runnerId: uid },
         attributes: ['id'],
@@ -64,39 +65,43 @@ router.delete('/me', auth, async (req, res) => {
       });
       const runIds = userRuns.map((r) => r.id);
 
+      // 2. Find all request IDs created by or assigned to this user
       const userRequests = await Request.findAll({
-        where: { requesterId: uid },
+        where: {
+          [Op.or]: [{ requesterId: uid }, { runnerId: uid }],
+        },
         attributes: ['id'],
         transaction: t,
       });
-      const userRequestIds = userRequests.map((r) => r.id);
+      const requestIds = userRequests.map((r) => r.id);
 
+      // 3. Delete associated Notifications
       await Notification.destroy({ where: { userId: uid }, transaction: t });
 
+      // 4. Delete associated RequestRejections
+      const rejectionWhere = [{ runnerId: uid }];
+      if (requestIds.length > 0) {
+        rejectionWhere.push({ requestId: { [Op.in]: requestIds } });
+      }
       await RequestRejection.destroy({
-        where: {
-          [Op.or]: [
-            { runnerId: uid },
-            ...(userRequestIds.length > 0 ? [{ requestId: { [Op.in]: userRequestIds } }] : []),
-          ],
-        },
+        where: { [Op.or]: rejectionWhere },
         transaction: t,
       });
 
+      // 5. Delete all Requests where user is requester, runner, or tied to user's runs
+      const requestDeleteWhere = [{ requesterId: uid }, { runnerId: uid }];
       if (runIds.length > 0) {
-        await Request.update(
-          { runId: null },
-          { where: { runId: { [Op.in]: runIds } }, transaction: t }
-        );
+        requestDeleteWhere.push({ runId: { [Op.in]: runIds } });
       }
+      await Request.destroy({
+        where: { [Op.or]: requestDeleteWhere },
+        transaction: t,
+      });
 
-      await Request.update(
-        { runnerId: null },
-        { where: { runnerId: uid }, transaction: t }
-      );
-
-      await Request.destroy({ where: { requesterId: uid }, transaction: t });
+      // 6. Delete user's Runs
       await Run.destroy({ where: { runnerId: uid }, transaction: t });
+
+      // 7. Delete User account
       await User.destroy({ where: { id: uid }, transaction: t });
 
       return true;
